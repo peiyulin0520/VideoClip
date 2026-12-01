@@ -25,6 +25,7 @@ import { useProjectStore } from '../../store/projectStore';
 import { toast } from '../../store/uiStore';
 import { Slider } from '../../ui/Slider';
 import { CropFreeIcon, CropRectIcon } from './cropIcons';
+import { TouchTracker } from './cropTouch';
 
 // 裁切編輯畫面（獨立的全螢幕，一頁放得下、不用捲動）：上面是畫面（可以放大縮小），下面三列——
 // ▶ ↩ ↪ 檢查結果 套用裁切；一般裁切｜自由裁切｜筆刷｜橡皮擦；目前工具的選項（比例、粗細／距離）。
@@ -455,20 +456,25 @@ function Editor() {
   };
   useEffect(() => {
     const el = stageRef.current!;
-    const ptrs = new Map<number, { x: number; y: number }>();
+    const tr = new TouchTracker();
     let pinch: { d0: number; z0: number; cx: number; cy: number } | null = null;
     let locked = false;
-    const two = () => {
-      const [a, b] = [...ptrs.values()];
-      return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), mx: (a!.x + b!.x) / 2, my: (a!.y + b!.y) / 2 };
+    const clear = () => {
+      tr.reset();
+      pinch = null;
+      locked = false;
     };
     const down = (e: PointerEvent) => {
-      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (ptrs.size >= 2) {
+      const n = tr.down(e.pointerId, e.isPrimary, e.clientX, e.clientY, e.timeStamp);
+      if (e.isPrimary) {
+        pinch = null; // 新的一次觸控：上一輪殘留的捏合、鎖定作廢
+        locked = false;
+      }
+      if (n >= 2) {
         locked = true;
         abortRef.current?.(); // 第一指已經開始畫／拖的：這一下不算
         if (!pinch) {
-          const t = two();
+          const t = tr.two()!;
           const r = el.getBoundingClientRect();
           const z = zoomRef.current;
           pinch = {
@@ -482,9 +488,9 @@ function Editor() {
       } else if (locked) e.stopPropagation();
     };
     const move = (e: PointerEvent) => {
-      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pinch && ptrs.size >= 2) {
-        const t = two();
+      tr.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+      const t = tr.two();
+      if (pinch && t) {
         const r = el.getBoundingClientRect();
         const nz = clamp(pinch.z0 * (t.d / pinch.d0), 1, MAX_ZOOM);
         const nx = t.mx - r.left - pinch.cx * nz;
@@ -498,20 +504,40 @@ function Editor() {
       } else if (locked) e.stopPropagation();
     };
     const up = (e: PointerEvent) => {
-      ptrs.delete(e.pointerId);
-      if (ptrs.size < 2) pinch = null;
+      tr.up(e.pointerId, e.timeStamp);
+      if (tr.size < 2) pinch = null;
       if (locked) e.stopPropagation();
-      if (ptrs.size === 0) locked = false;
+      if (tr.size === 0) locked = false;
+    };
+    // 手指放開 iPhone 不一定送 pointerup：lostpointercapture、window 上的 pointerup／cancel、touchend 也算放開
+    const lost = (e: PointerEvent) => {
+      if (e.type !== 'lostpointercapture' && e.target instanceof Node && el.contains(e.target)) return; // 畫面裡的由 up 處理
+      tr.up(e.pointerId, e.timeStamp);
+      if (tr.size < 2) pinch = null;
+      if (tr.size === 0) locked = false;
+    };
+    const touchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) clear();
     };
     el.addEventListener('pointerdown', down, true);
     el.addEventListener('pointermove', move, true);
     el.addEventListener('pointerup', up, true);
     el.addEventListener('pointercancel', up, true);
+    el.addEventListener('lostpointercapture', lost, true);
+    window.addEventListener('pointerup', lost, true);
+    window.addEventListener('pointercancel', lost, true);
+    window.addEventListener('touchend', touchEnd, true);
+    window.addEventListener('touchcancel', touchEnd, true);
     return () => {
       el.removeEventListener('pointerdown', down, true);
       el.removeEventListener('pointermove', move, true);
       el.removeEventListener('pointerup', up, true);
       el.removeEventListener('pointercancel', up, true);
+      el.removeEventListener('lostpointercapture', lost, true);
+      window.removeEventListener('pointerup', lost, true);
+      window.removeEventListener('pointercancel', lost, true);
+      window.removeEventListener('touchend', touchEnd, true);
+      window.removeEventListener('touchcancel', touchEnd, true);
     };
   }, []);
   const stepZoom = (d: number) =>
