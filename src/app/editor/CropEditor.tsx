@@ -26,6 +26,7 @@ import { toast } from '../../store/uiStore';
 import { Slider } from '../../ui/Slider';
 import { CropFreeIcon, CropRectIcon } from './cropIcons';
 import { TouchTracker } from './cropTouch';
+import { contours } from '../../engine/contours';
 
 // 裁切編輯畫面（獨立的全螢幕，一頁放得下、不用捲動）：上面是畫面（可以放大縮小），下面三列——
 // ▶ ↩ ↪ 檢查結果 套用裁切；一般裁切｜自由裁切｜筆刷｜橡皮擦；目前工具的選項（比例、粗細／距離）。
@@ -251,6 +252,23 @@ function Editor() {
     g.globalCompositeOperation = 'source-over';
   };
   const look = lookFor(s, softCheck);
+  // 粉色線＝最後實際留下來的範圍的輪廓（有筆刷／橡皮擦時；沒有筆畫就是圈的那一圈）。放開手指、筆畫確定後才重算
+  const resultLoops = useMemo(() => {
+    if (s.strokes.length === 0 && !s.base) return null;
+    const k = 256 / Math.max(kw, kh);
+    const w2 = Math.max(Math.round(kw * k), 8);
+    const h2 = Math.max(Math.round(kh * k), 8);
+    const small = document.createElement('canvas');
+    small.width = w2;
+    small.height = h2;
+    const g = small.getContext('2d', { willReadFrequently: true });
+    if (!g) return null;
+    composeKeep(g, w2, h2, s.crop, s.mask, s.strokes, s.base);
+    const px = g.getImageData(0, 0, w2, h2).data;
+    const alpha = new Uint8Array(w2 * h2);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3]!;
+    return contours(alpha, w2, h2);
+  }, [s.crop, s.mask, s.strokes, s.base, kw, kh]);
   useEffect(() => {
     rebuild(look);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -396,7 +414,7 @@ function Editor() {
       if (!drawing) return;
       const poly = smoothPolygon(pts);
       if (!poly) return toast('圈太小了，沿著要留下的範圍畫一整圈');
-      setLassoMask(poly);
+      if (setLassoMask(poly)) toast('重新圈會取代筆刷、橡皮擦的修改（可以 ↩ 復原）');
     };
     abortRef.current = done;
     el.addEventListener('pointermove', move);
@@ -684,15 +702,35 @@ function Editor() {
               <div className="ce-media ce-nomedia">（沒有預覽畫面）</div>
             )}
             <canvas ref={tintRef} className="crop-tint" data-testid="crop-tint" aria-hidden="true" />
-            {poly && poly.length >= 2 && showTools && s.tool !== 'brush' && s.tool !== 'erase' && (
-              <svg className="crop-poly" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-                {lassoPts ? (
-                  <polyline points={poly.map((p) => p.join(',')).join(' ')} />
-                ) : (
-                  <polygon points={poly.map((p) => p.join(',')).join(' ')} data-testid="crop-polygon" />
-                )}
+            {showTools && !lassoPts && resultLoops && s.tool !== 'brush' && s.tool !== 'erase' && (
+              <svg
+                className="crop-poly"
+                viewBox="0 0 1 1"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                data-testid="crop-result"
+                data-loops={resultLoops.length}
+              >
+                <path
+                  fillRule="evenodd"
+                  d={resultLoops.map((l) => `M${l.map((p) => p.join(',')).join('L')}Z`).join('')}
+                />
               </svg>
             )}
+            {poly &&
+              poly.length >= 2 &&
+              showTools &&
+              s.tool !== 'brush' &&
+              s.tool !== 'erase' &&
+              (lassoPts || !resultLoops) && (
+                <svg className="crop-poly" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+                  {lassoPts ? (
+                    <polyline points={poly.map((p) => p.join(',')).join(' ')} />
+                  ) : (
+                    <polygon points={poly.map((p) => p.join(',')).join(' ')} data-testid="crop-polygon" />
+                  )}
+                </svg>
+              )}
             {showTools && s.tool === 'lasso' && (
               <div className="crop-lasso" data-testid="crop-lasso" onPointerDown={startLasso} />
             )}

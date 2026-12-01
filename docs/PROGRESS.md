@@ -8,7 +8,7 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：feedback-19 已規劃（`docs/plans/2026-12-01-feedback-19.md`）：Z39 版型格子轉場結束跳回前一段（合成器留舊圖層而且疊在最上面）、Z40 格子一律墊色塊底；裁切 Z41 手指圓點變小可調＋焦點圓大小、Z42 捏合後回不去筆刷、Z43 粉色線＝最後留下的範圍；等使用者切 Sonnet 實作。桌面圖示跟主題變色（`docs/plans/2026-12-01-theme-icon.md`）也還沒做
+- **下一步**：feedback-19 的 Z39–Z43 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z39–Z43。桌面圖示跟主題變色（`docs/plans/2026-12-01-theme-icon.md`）還沒做
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -89,6 +89,12 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-01 Z39–Z43 版型格子轉場／底色＋裁切圓點、捏合、粉色線（claude/zen-tesla-v3brj5）
+  - 做了什麼：Z40 格子素材移開也墊底色；Z39 合成器舊圖層放最下面、有貼圖就刪、剛結束的 A 一定刪；Z42 手指追蹤清幽靈手指；Z41 圓點移到放大層外、小空心圈、〔圓點〕大小；Z43 粉色線＝最後留下範圍的輪廓、重新圈清筆畫
+  - 動了哪些檔：src/engine/{scene,compositor,player,staleLayers,contours}.ts、src/app/editor/{CropEditor,cropTouch}.tsx/ts、src/store/cropStore.ts、src/app/styles.css、sceneCell/staleLayers/contours/cropTouch 測試、e2e/z40-cell-fill、e2e/z42-pinch、docs
+  - 驗證：✅ 單元測試 1293 個、lint、build、e2e 36 個（裁切、版型、轉場相關）  🟡 只在 Chromium  🔴 Z39 沒有 e2e（需要新的除錯鉤子）、iPhone 真機還沒看
+  - 使用者的決定/回饋：選 A（版型兩項＋裁切三項全修）
+  - 踩到的坑：格子素材在 e2e 裡要設 `cellEdit: true` 才不會被 `guardCell` 拉回洞裡；`react-hooks/set-state-in-effect` 不准在 effect 裡 setState，衍生資料用 useMemo
 - 2026-12-01 規劃裁切 Z41–Z43（claude/zen-tesla-v3brj5）
   - 做了什麼：看兩段裁切錄影＋查程式：手指圓點、焦點圓在放大層裡面（圓點跟著放大、焦點圓被放大兩次）；捏合靠 pointer 計數，iPhone 漏收 pointerup 會留下幽靈手指；自由裁切粉色線只畫多邊形、不管筆畫
   - 動了哪些檔：docs/plans/2026-12-01-feedback-19.md、docs/PROGRESS.md

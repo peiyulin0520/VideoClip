@@ -2080,6 +2080,7 @@ button {
   overflow: visible;
 }
 .crop-poly polygon,
+.crop-poly path,
 .crop-poly polyline {
   fill: rgba(255, 77, 141, 0.18);
   stroke: #ff4d8d;

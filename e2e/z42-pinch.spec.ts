@@ -108,3 +108,55 @@ test('Z41 放大 200% 後：焦點圓的螢幕直徑＝粗細 × 畫面寬（只
   expect(await dia('brush-finger')).toBeGreaterThan(28);
   await page.mouse.up();
 });
+
+// Z43：自由裁切的粉色線＝最後留下來的範圍（橡皮擦擦掉一塊、筆刷補上，粉色線跟著變）
+test('Z43 圈一個形狀 → 橡皮擦擦掉右半 → 切回〔自由〕：粉色線縮到左半；重新圈會取代筆畫、提示、↩ 回來', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await setup(page);
+  await page.getByTestId('crop-tool-lasso').tap();
+  await page.getByLabel('距離').fill('0');
+  const fr = (await page.getByTestId('crop-frame').boundingBox())!;
+  const at = (x: number, y: number) => [fr.x + fr.width * x, fr.y + fr.height * y] as const;
+  // 圈一個大方形（10%–90%）
+  const pts = [at(0.1, 0.1), at(0.9, 0.1), at(0.9, 0.9), at(0.1, 0.9), at(0.1, 0.1)];
+  await page.mouse.move(...pts[0]!);
+  await page.mouse.down();
+  for (const p of pts.slice(1)) await page.mouse.move(...p, { steps: 6 });
+  await page.mouse.up();
+  const bbox = async () =>
+    page.getByTestId('crop-result').evaluate((svg) => {
+      const b = (svg.querySelector('path') as SVGGraphicsElement).getBBox();
+      return { x: b.x, w: b.width, loops: Number((svg as SVGElement).dataset.loops) };
+    });
+  // 還沒有筆畫：粉色線就是圈的那一圈（crop-polygon）
+  await expect(page.getByTestId('crop-polygon')).toBeVisible();
+  // 橡皮擦：把右邊一大塊擦掉（粗一點、來回幾趟）
+  await page.getByTestId('crop-tool-erase').tap();
+  await page.getByLabel('粗細').fill('15');
+  await page.getByLabel('距離').fill('0');
+  for (let y = 0.08; y < 0.95; y += 0.04) {
+    await page.mouse.move(...at(0.55, y));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.95, y), { steps: 6 });
+    await page.mouse.up();
+  }
+  await page.getByTestId('crop-tool-lasso').tap();
+  await expect(page.getByTestId('crop-result')).toBeVisible();
+  const b = await bbox();
+  expect(b.x).toBeLessThan(0.15);
+  expect(b.x + b.w).toBeLessThan(0.7); // 右邊被擦掉：粉色線縮到左半附近
+  // 重新圈：筆畫清掉、提示；↩ 之後筆畫還在
+  const before = await page.getByTestId('crop-undo').isEnabled();
+  expect(before).toBe(true);
+  await page.mouse.move(...at(0.2, 0.2));
+  await page.mouse.down();
+  for (const p of [at(0.8, 0.2), at(0.8, 0.8), at(0.2, 0.8), at(0.2, 0.2)])
+    await page.mouse.move(...p, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByTestId('crop-result')).toHaveCount(0); // 沒有筆畫了：粉色線＝新圈的形狀
+  await expect(page.getByTestId('crop-polygon')).toBeVisible();
+  await page.getByTestId('crop-undo').tap();
+  await expect(page.getByTestId('crop-result')).toBeVisible();
+});
