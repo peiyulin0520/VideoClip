@@ -8,7 +8,7 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：使用者看了巨字橫移對照圖 → **Z37 再調整（`docs/plans/2026-11-27-feedback-18.md` 最後一段）：大字＋固定間距＋副標色帶整組置中（副標跟著大字上下移）、兩行字照順序流進來（上排走到 65% 下排才出發）**，切 Sonnet 實作；之後再把整句流進來做到其他 7 個流動式、〔大小〕補到寫死 cqmin 的式子
+- **下一步**：使用者看了巨字橫移對照圖 → **Z37 再調整（`docs/plans/2026-11-27-feedback-18.md` 最後一段）：大字＋固定間距＋副標色帶整組置中（副標跟著大字上下移）、兩行字照閱讀順序流進來（上排停好、下排才進來）**，切 Sonnet 實作；之後再把整句流進來做到其他 7 個流動式、〔大小〕補到寫死 cqmin 的式子
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -93,7 +93,7 @@
   - 做了什麼：使用者看了對照圖：〔大小〕1.5 倍時大字碰到副標色帶；問兩行字是同時還是照順序 → 規劃大字＋固定間距＋色帶整組置中、兩行照順序流進來
   - 動了哪些檔：docs/plans/2026-11-27-feedback-18.md、docs/PROGRESS.md
   - 驗證：🔴 只有規劃
-  - 使用者的決定/回饋：「一開始就固定好副標跟大標之間的間距，大標放大縮小，副標隨之上移或下移」；兩行字選 A（照順序：上排先、下排接著）
+  - 使用者的決定/回饋：「一開始就固定好副標跟大標之間的間距，大標放大縮小，副標隨之上移或下移」；兩行字選 A，補充「上排走完才會下排入場」
 - 2026-12-01 Z38 暫停預覽＋〔大小〕連動＋Z37 巨字橫移（claude/zen-tesla-v3brj5）
   - 做了什麼：暫停時預覽畫 `finalTime` 那一格（hold＝停點、loop＝最長詞完整出現、流動＝poster），按播放才跑；細調面板可切〔當下這一格〕；字的大小跟文字〔大小〕（sizeK，sizeOn 才開）；巨字橫移〔停在最後畫面〕改成一份整句從右流進來、減速停在中間，字一樣大（arrive／rest(s,p)）
   - 動了哪些檔：src/engine/{scene,player}.ts、src/engine/kinetic/{core,render,hold}.ts、kinetic/fx/flow.ts、src/app/editor/{TextPanel}.tsx、src/app/editor/tabs/EffectTab.tsx、src/store/actions.ts、src/model/types.ts、src/engine/debug.ts、e2e/{helpers,z37-crawl,z38-pause}.spec.ts、docs
