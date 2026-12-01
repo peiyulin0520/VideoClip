@@ -89,6 +89,11 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-01 規劃：桌面圖示跟著主題變色（claude/zen-tesla-v3brj5）
+  - 做了什麼：查 iOS 限制（圖示是加入主畫面那一刻的 apple-touch-icon 存下來的，之後不能改）→ 規劃：四主題各一張圖示、換主題時替換 apple-touch-icon 的 href、設定頁提示「選好主題再重新加入主畫面」
+  - 動了哪些檔：docs/plans/2026-12-01-theme-icon.md、docs/PROGRESS.md
+  - 驗證：🔴 只有規劃
+  - 使用者的決定/回饋：「存到桌面的快捷鍵可以根據我的主題變顏色嗎」
 - 2026-12-01 Z37 其他 7 式整句流進來＋〔大小〕補全（claude/zen-tesla-v3brj5）
   - 做了什麼：多層跑馬燈、膠帶、斜帶、點陣看板、直排對流、遠近直書、重複波浪〔停在最後畫面〕改成整句照原方向依序流進來、減速停住（arrive／rest(s,p)／arrival）；65 式的字都跟著〔大小〕（sizeK）
   - 動了哪些檔：src/engine/kinetic/{core}.ts、kinetic/fx/{flow,swap,in,mv,sp}.ts、kinetic.test.ts、e2e/z37-arrive.spec.ts、docs
