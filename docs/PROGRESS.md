@@ -8,7 +8,7 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：使用者看了巨字橫移對照圖 → **Z37 再調整（`docs/plans/2026-11-27-feedback-18.md` 最後一段）：大字＋固定間距＋副標色帶整組置中（副標跟著大字上下移）、兩行字照閱讀順序流進來（上排停好、下排才進來）**，切 Sonnet 實作；之後再把整句流進來做到其他 7 個流動式、〔大小〕補到寫死 cqmin 的式子
+- **下一步**：巨字橫移的 Z37 再調整（大字＋固定間距＋色帶整組置中、兩行照閱讀順序）已做完在分支（還沒進 PR）；等使用者看 `docs/screenshots/feedback-18/z37-crawl-arrive.png` 確認，再做其他 7 個流動式的「整句流進來停在中間」（各自 `rest(s, p)`＋`arrive: true`＋`hold`）與〔大小〕補到寫死 cqmin 的式子
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -89,6 +89,11 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-01 Z37 巨字橫移再調整（claude/zen-tesla-v3brj5）
+  - 做了什麼：大字＋固定間距（4cqmin）＋副標色帶一組置中（〔大小〕變時副標跟著上下移）；兩行以上照閱讀順序入場（上排停好下排才進來，hold＝2 秒×行數）
+  - 動了哪些檔：src/engine/kinetic/fx/flow.ts、kinetic.test.ts、e2e/z37-crawl.spec.ts、docs
+  - 驗證：✅ 單元測試 1274 個、lint、build、e2e 17 個；對照圖 docs/screenshots/feedback-18/z37-crawl-arrive.png（自編的字）  🟡 只在 Chromium  🔴 iPhone 真機還沒看
+  - 使用者的決定/回饋：「大標副標間距固定，副標隨大標上移下移」；兩行字照閱讀順序、上排走完下排才入場
 - 2026-12-01 規劃 Z37 巨字橫移再調整（claude/zen-tesla-v3brj5）
   - 做了什麼：使用者看了對照圖：〔大小〕1.5 倍時大字碰到副標色帶；問兩行字是同時還是照順序 → 規劃大字＋固定間距＋色帶整組置中、兩行照順序流進來
   - 動了哪些檔：docs/plans/2026-11-27-feedback-18.md、docs/PROGRESS.md

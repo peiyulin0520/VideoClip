@@ -602,27 +602,57 @@ describe('Z37／Z38：暫停預覽畫的那一格、字的大小跟著〔大小�
     expect(fitLine(b, '週末出遊', 999, 100)).toBeCloseTo(fitLine(a, '週末出遊', 999, 100) * 0.5, 6);
     expect(stackWords(c, 999, 300, 9999).px).toBeCloseTo(stackWords(a, 999, 300, 9999).px * 2, 6);
   });
-  it('巨字橫移（arrive）：字的大小從頭到尾一樣；p＝0 整句在框外右邊、p＝1 在中間；只有一份整句', () => {
+  it('巨字橫移（arrive）：字一樣大；兩行照閱讀順序入場（上排停好下排才進來）；大字與副標色帶間距固定', () => {
     const def = kineticById('crawl')!;
     expect(def.arrive).toBe(true);
-    const at = (p: number) => {
+    expect(def.hold!(['a', 'b'])).toBe(4); // 每排 2 秒
+    const at = (p: number, sizeK = 1) => {
       const { s, log } = stage(['環島公路', '一路向南'], 360, 640);
-      def.rest!(s, p);
-      const fonts = log.filter((l) => l.startsWith('set font=')).map((l) => /(\d+(?:\.\d+)?)px/.exec(l)?.[1]);
-      const xs = log
-        .filter((l) => l.startsWith('fillText('))
-        .map((l) => ({ t: l.slice(9).split(',')[0]!, x: parseFloat(l.split(',')[1]!) }));
-      return { fonts, xs };
+      def.rest!({ ...s, sizeK }, p);
+      // 每一次 fillText 當下的字高
+      let cur = '0';
+      const xs: { t: string; x: number; y: number; f: number }[] = [];
+      for (const l of log) {
+        if (l.startsWith('set font=')) cur = /(\d+(?:\.\d+)?)px/.exec(l)?.[1] ?? cur;
+        else if (l.startsWith('fillText(')) {
+          const [t, x, y] = l.slice(9, -1).split(',');
+          xs.push({ t: t!, x: parseFloat(x!), y: parseFloat(y!), f: Number(cur) });
+        }
+      }
+      const fonts = xs.map((x) => String(x.f));
+      const band = log
+        .find((l) => l.startsWith('fillRect('))!
+        .slice(9, -1)
+        .split(',')
+        .map(Number);
+      return { fonts, xs, bandY: band[1]!, bandH: band[3]! };
     };
+    const row = (r: ReturnType<typeof at>, w: string) => r.xs.find((x) => x.t === w)!;
     const a = at(0);
-    const b = at(0.5);
+    const q = at(0.25); // 第一排走到一半、第二排還沒開始
+    const b = at(0.5); // 第一排剛停好、第二排剛要進來
     const c = at(1);
-    expect(a.fonts[0]).toBe(c.fonts[0]); // 大字一樣大
-    expect(b.fonts[0]).toBe(c.fonts[0]);
-    const main = (r: typeof a) => r.xs.find((x) => x.t === '環島公路')!;
-    expect(main(a).x).toBeGreaterThan(360); // 還在框外右邊
-    expect(main(b).x).toBeGreaterThan(main(c).x);
-    expect(main(c).x).toBeCloseTo(180, 0); // 停在中間
+    expect(a.fonts[0]).toBe(c.fonts[0]); // 大字從頭到尾一樣大
+    expect(q.fonts[0]).toBe(c.fonts[0]);
+    expect(row(a, '環島公路').x).toBeGreaterThan(360); // 還在框外右邊
+    expect(row(q, '環島公路').x).toBeGreaterThan(180);
+    expect(row(q, '環島公路').x).toBeLessThan(row(a, '環島公路').x);
+    expect(row(q, '一路向南').x).toBeGreaterThanOrEqual(360 + 180 - 0.01); // 第二排完全沒出現
+    expect(row(b, '環島公路').x).toBeCloseTo(180, 0); // 第一排停在中間
+    expect(row(b, '一路向南').x).toBeGreaterThanOrEqual(360 + 180 - 0.01); // 第二排剛要進來
+    expect(row(c, '環島公路').x).toBeCloseTo(180, 0);
+    expect(row(c, '一路向南').x).toBeCloseTo(180, 0); // 兩排都在中間
     expect(c.xs.filter((x) => x.t === '環島公路').length).toBe(1); // 只有一份
+    // 大字最下緣與色帶之間的間距固定（4cqmin＝3.6px×… 360 寬的畫面 cqmin＝3.6），〔大小〕0.6／1／1.5 都一樣
+    const px = Number(c.fonts[0]);
+    for (const k of [0.6, 1, 1.5]) {
+      const r = at(1, k);
+      const bottom = row(r, '一路向南').y + (row(r, '一路向南').f * 1.12) / 2;
+      expect(r.bandY - bottom, `〔大小〕${k}`).toBeCloseTo(4 * 3.6, 0);
+    }
+    // 〔大小〕調大，字大、色帶往下移
+    expect(at(1, 1.5).bandY).toBeGreaterThan(at(1, 1).bandY);
+    expect(at(1, 0.6).bandY).toBeLessThan(at(1, 1).bandY);
+    expect(px).toBeGreaterThan(0);
   });
 });

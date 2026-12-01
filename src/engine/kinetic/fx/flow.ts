@@ -45,40 +45,45 @@ export const FX_FLOW: KineticDef[] = [
     // 停下來：巨字一行置中（縮到整句放得下）＋底部強調色窄帶上的小字
     rest(s, p = 1) {
       const { g, W, H, cqmin } = s;
-      const area = H - 10 * cqmin;
-      // 一份整句字：字的大小＝整句放得下的大小 ×〔大小〕，從頭到尾一樣；p＝0→1 照原本的方向流進來（上面大字由右往左、底下小字由左往右），減速停在中間
-      const left = Math.pow(1 - clamp(p), 3); // 還剩多少路沒走（減速）
-      const { rows, px, step } = stackWords(s, 58 * cqmin, W * 0.94, area * 0.92);
+      const sh = 5.6 * cqmin * 1.2 + 3.2 * cqmin; // 副標色帶的高
+      const gap = 4 * cqmin; // 大字與副標之間固定的間距（不跟〔大小〕變）
+      // 一份整句字：字的大小＝整句放得下的大小 ×〔大小〕，從頭到尾一樣。大字（1～4 行）＋固定間距＋色帶當成一組在框裡上下置中：
+      // 大字變大，色帶就往下移；變小就往上移，兩者不會疊在一起
+      const { rows, px, step } = stackWords(s, 58 * cqmin, W * 0.94, (H - sh - gap) * 0.96);
+      const n = rows.length;
+      const block = n * px * step;
+      const top = (H - (block + gap + sh)) / 2;
+      const bandY = top + block + gap;
+      // 照閱讀順序入場：第 i 排在 p＝i/n～(i+1)/n 才從右邊流進來（上一排停好了才進下一排），每一排都是減速停住
+      const left = (i: number) => Math.pow(1 - clamp(p * n - i), 3);
       g.save();
       g.beginPath();
-      g.rect(0, 0, W, area);
+      g.rect(0, 0, W, bandY);
       g.clip();
-      rows.forEach((w, i) =>
-        centerText(s, w, W / 2 + left * W, area / 2 + (i - (rows.length - 1) / 2) * px * step, px, s.fg),
-      );
+      rows.forEach((w, i) => centerText(s, w, W / 2 + left(i) * W, top + (i + 0.5) * px * step, px, s.fg));
       g.restore();
-      const sh = 5.6 * cqmin * 1.2 + 3.2 * cqmin;
       g.fillStyle = s.hi;
-      g.fillRect(0, H - sh, W, sh);
+      g.fillRect(0, bandY, W, sh);
       const sub = s.sub ?? s.words.join('・');
       g.save();
       g.beginPath();
-      g.rect(0, H - sh, W, sh);
+      g.rect(0, bandY, W, sh);
       g.clip();
+      // 副標小字跟第一排同時從左邊流進來
       centerText(
         s,
         sub,
-        W / 2 - left * W,
-        H - sh / 2,
+        W / 2 - left(0) * W,
+        bandY + sh / 2,
         fitLine(s, sub, 5.6 * cqmin, W * 0.94, 700),
         s.hifg,
         700,
       );
       g.restore();
     },
-    // 〔停在最後畫面〕：從頭到尾用 rest 畫（一份整句字流進來停在中間），流進來要 2 秒（字卡的長度會自動配合，Z36）
+    // 〔停在最後畫面〕：從頭到尾用 rest 畫（一份整句字流進來停在中間）；每一排流進來 2 秒（字卡的長度會自動配合，Z36）
     arrive: true,
-    hold: () => 2,
+    hold: (words) => 2 * Math.min(Math.max(words.length, 1), 4),
     hit: [0, 0.2, 1, 0.6],
     draw(s, t) {
       const { g, W, H, cqmin } = s;
