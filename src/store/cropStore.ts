@@ -131,14 +131,19 @@ export function redoCrop() {
   });
 }
 
-/** 畫完一圈：保留區域自動框住多邊形 */
-export function setLassoMask(points: Pt[] | null) {
+/**
+ * 畫完一圈：保留區域自動框住多邊形。重新圈（或清除形狀）＝重新決定整個範圍：
+ * 筆刷、橡皮擦的筆畫（和舊版的點陣圖遮罩）一起清掉，可以 ↩ 復原。回傳：有沒有清掉筆畫（讓畫面提示）
+ */
+export function setLassoMask(points: Pt[] | null): boolean {
   const s = useCrop.getState().s;
-  if (!s) return;
+  if (!s) return false;
   const before = snapOf(s);
-  if (!points) return commitCrop(before, { mask: null, crop: NO_CROP });
-  commitCrop(before, { mask: points, crop: polygonCrop(points) });
-  updateCrop({ lock: null });
+  const hadEdits = s.strokes.length > 0 || !!s.base;
+  if (!points) commitCrop(before, { mask: null, crop: NO_CROP, strokes: [] });
+  else commitCrop(before, { mask: points, crop: polygonCrop(points), strokes: [] });
+  updateCrop(points ? { lock: null, base: null } : { base: null });
+  return hadEdits;
 }
 
 /** 遮罩長邊的像素（太大手機吃不消，太小邊緣會糊） */

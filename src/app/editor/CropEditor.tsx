@@ -25,6 +25,8 @@ import { useProjectStore } from '../../store/projectStore';
 import { toast } from '../../store/uiStore';
 import { Slider } from '../../ui/Slider';
 import { CropFreeIcon, CropRectIcon } from './cropIcons';
+import { TouchTracker } from './cropTouch';
+import { contours } from '../../engine/contours';
 
 // 裁切編輯畫面（獨立的全螢幕，一頁放得下、不用捲動）：上面是畫面（可以放大縮小），下面三列——
 // ▶ ↩ ↪ 檢查結果 套用裁切；一般裁切｜自由裁切｜筆刷｜橡皮擦；目前工具的選項（比例、粗細／距離）。
@@ -69,6 +71,25 @@ const readSoftCheck = (): boolean => {
     return localStorage.getItem(SOFT_KEY) === 'check';
   } catch {
     return false;
+  }
+};
+type Dot = 'sm' | 'md' | 'lg';
+const DOTS: Dot[] = ['sm', 'md', 'lg'];
+const DOT_NAME: Record<Dot, string> = { sm: '小', md: '中', lg: '大' };
+const readDot = (): Dot => {
+  try {
+    const v = localStorage.getItem('vc-crop-dot');
+    if (v === 'sm' || v === 'md' || v === 'lg') return v;
+  } catch {
+    /* 沒有儲存空間就用預設 */
+  }
+  return 'sm';
+};
+const saveDot = (v: Dot) => {
+  try {
+    localStorage.setItem('vc-crop-dot', v);
+  } catch {
+    /* ignore */
   }
 };
 const saveSoftCheck = (v: boolean) => {
@@ -199,6 +220,7 @@ function Editor() {
   // 去掉的地方怎麼顯示：一般＝變暗＋斜線；檢查結果＝不透明棋盤格；筆刷、橡皮擦＝只把素材變暗（看得到要畫哪裡），
   // 打開〔看棋盤格〕改成半透明棋盤格。都沒有粉紅框線，直接在上面刷
   const [softCheck, setSoftCheck] = useState(readSoftCheck);
+  const [dot, setDot] = useState<Dot>(readDot);
   const softRef = useRef(softCheck);
   useEffect(() => {
     softRef.current = softCheck;
@@ -230,6 +252,23 @@ function Editor() {
     g.globalCompositeOperation = 'source-over';
   };
   const look = lookFor(s, softCheck);
+  // 粉色線＝最後實際留下來的範圍的輪廓（有筆刷／橡皮擦時；沒有筆畫就是圈的那一圈）。放開手指、筆畫確定後才重算
+  const resultLoops = useMemo(() => {
+    if (s.strokes.length === 0 && !s.base) return null;
+    const k = 256 / Math.max(kw, kh);
+    const w2 = Math.max(Math.round(kw * k), 8);
+    const h2 = Math.max(Math.round(kh * k), 8);
+    const small = document.createElement('canvas');
+    small.width = w2;
+    small.height = h2;
+    const g = small.getContext('2d', { willReadFrequently: true });
+    if (!g) return null;
+    composeKeep(g, w2, h2, s.crop, s.mask, s.strokes, s.base);
+    const px = g.getImageData(0, 0, w2, h2).data;
+    const alpha = new Uint8Array(w2 * h2);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3]!;
+    return contours(alpha, w2, h2);
+  }, [s.crop, s.mask, s.strokes, s.base, kw, kh]);
   useEffect(() => {
     rebuild(look);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,17 +302,21 @@ function Editor() {
   const showMarks = (ev: { clientX: number; clientY: number }, focus: Pt | null) => {
     const f = fingerRef.current;
     const c = cursorRef.current;
-    const raw = rawPoint(ev);
+    const st = stageRef.current?.getBoundingClientRect();
+    const fr = frameRef.current?.getBoundingClientRect();
+    if (!st || !fr) return;
+    const reach = useCrop.getState().s?.reach ?? 0;
     if (f) {
-      f.style.display = focus ? 'block' : 'none';
-      f.style.left = `${raw[0] * 100}%`;
-      f.style.top = `${raw[1] * 100}%`;
+      // 距離 0＝手指就在焦點圓上，不畫手指圓點（不擋住筆刷）
+      f.style.display = focus && reach > 0 ? 'block' : 'none';
+      f.style.left = `${ev.clientX - st.left}px`;
+      f.style.top = `${ev.clientY - st.top}px`;
     }
     if (c) {
       c.style.display = focus ? 'block' : 'none';
       if (focus) {
-        c.style.left = `${focus[0] * 100}%`;
-        c.style.top = `${focus[1] * 100}%`;
+        c.style.left = `${fr.left - st.left + focus[0] * fr.width}px`;
+        c.style.top = `${fr.top - st.top + focus[1] * fr.height}px`;
       }
     }
   };
@@ -371,7 +414,7 @@ function Editor() {
       if (!drawing) return;
       const poly = smoothPolygon(pts);
       if (!poly) return toast('圈太小了，沿著要留下的範圍畫一整圈');
-      setLassoMask(poly);
+      if (setLassoMask(poly)) toast('重新圈會取代筆刷、橡皮擦的修改（可以 ↩ 復原）');
     };
     abortRef.current = done;
     el.addEventListener('pointermove', move);
@@ -455,20 +498,25 @@ function Editor() {
   };
   useEffect(() => {
     const el = stageRef.current!;
-    const ptrs = new Map<number, { x: number; y: number }>();
+    const tr = new TouchTracker();
     let pinch: { d0: number; z0: number; cx: number; cy: number } | null = null;
     let locked = false;
-    const two = () => {
-      const [a, b] = [...ptrs.values()];
-      return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), mx: (a!.x + b!.x) / 2, my: (a!.y + b!.y) / 2 };
+    const clear = () => {
+      tr.reset();
+      pinch = null;
+      locked = false;
     };
     const down = (e: PointerEvent) => {
-      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (ptrs.size >= 2) {
+      const n = tr.down(e.pointerId, e.isPrimary, e.clientX, e.clientY, e.timeStamp);
+      if (e.isPrimary) {
+        pinch = null; // 新的一次觸控：上一輪殘留的捏合、鎖定作廢
+        locked = false;
+      }
+      if (n >= 2) {
         locked = true;
         abortRef.current?.(); // 第一指已經開始畫／拖的：這一下不算
         if (!pinch) {
-          const t = two();
+          const t = tr.two()!;
           const r = el.getBoundingClientRect();
           const z = zoomRef.current;
           pinch = {
@@ -482,9 +530,9 @@ function Editor() {
       } else if (locked) e.stopPropagation();
     };
     const move = (e: PointerEvent) => {
-      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pinch && ptrs.size >= 2) {
-        const t = two();
+      tr.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+      const t = tr.two();
+      if (pinch && t) {
         const r = el.getBoundingClientRect();
         const nz = clamp(pinch.z0 * (t.d / pinch.d0), 1, MAX_ZOOM);
         const nx = t.mx - r.left - pinch.cx * nz;
@@ -498,20 +546,40 @@ function Editor() {
       } else if (locked) e.stopPropagation();
     };
     const up = (e: PointerEvent) => {
-      ptrs.delete(e.pointerId);
-      if (ptrs.size < 2) pinch = null;
+      tr.up(e.pointerId, e.timeStamp);
+      if (tr.size < 2) pinch = null;
       if (locked) e.stopPropagation();
-      if (ptrs.size === 0) locked = false;
+      if (tr.size === 0) locked = false;
+    };
+    // 手指放開 iPhone 不一定送 pointerup：lostpointercapture、window 上的 pointerup／cancel、touchend 也算放開
+    const lost = (e: PointerEvent) => {
+      if (e.type !== 'lostpointercapture' && e.target instanceof Node && el.contains(e.target)) return; // 畫面裡的由 up 處理
+      tr.up(e.pointerId, e.timeStamp);
+      if (tr.size < 2) pinch = null;
+      if (tr.size === 0) locked = false;
+    };
+    const touchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) clear();
     };
     el.addEventListener('pointerdown', down, true);
     el.addEventListener('pointermove', move, true);
     el.addEventListener('pointerup', up, true);
     el.addEventListener('pointercancel', up, true);
+    el.addEventListener('lostpointercapture', lost, true);
+    window.addEventListener('pointerup', lost, true);
+    window.addEventListener('pointercancel', lost, true);
+    window.addEventListener('touchend', touchEnd, true);
+    window.addEventListener('touchcancel', touchEnd, true);
     return () => {
       el.removeEventListener('pointerdown', down, true);
       el.removeEventListener('pointermove', move, true);
       el.removeEventListener('pointerup', up, true);
       el.removeEventListener('pointercancel', up, true);
+      el.removeEventListener('lostpointercapture', lost, true);
+      window.removeEventListener('pointerup', lost, true);
+      window.removeEventListener('pointercancel', lost, true);
+      window.removeEventListener('touchend', touchEnd, true);
+      window.removeEventListener('touchcancel', touchEnd, true);
     };
   }, []);
   const stepZoom = (d: number) =>
@@ -536,6 +604,8 @@ function Editor() {
   };
 
   const c = s.crop;
+  // 焦點圓在螢幕上的直徑：筆刷＝粗細 × 畫面寬 × 放大倍率（只乘一次）；自由裁切是固定的小圓
+  const markPx = s.tool === 'lasso' ? 18 : Math.max(Math.round(s.brush * fw * zoom.z), 2);
   const poly = lassoPts ?? s.mask;
   const kept = keepSize(c);
   const PRESETS: { key: string; label: string; ratio: number | null }[] = [
@@ -632,46 +702,40 @@ function Editor() {
               <div className="ce-media ce-nomedia">（沒有預覽畫面）</div>
             )}
             <canvas ref={tintRef} className="crop-tint" data-testid="crop-tint" aria-hidden="true" />
-            {poly && poly.length >= 2 && showTools && s.tool !== 'brush' && s.tool !== 'erase' && (
-              <svg className="crop-poly" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-                {lassoPts ? (
-                  <polyline points={poly.map((p) => p.join(',')).join(' ')} />
-                ) : (
-                  <polygon points={poly.map((p) => p.join(',')).join(' ')} data-testid="crop-polygon" />
-                )}
+            {showTools && !lassoPts && resultLoops && s.tool !== 'brush' && s.tool !== 'erase' && (
+              <svg
+                className="crop-poly"
+                viewBox="0 0 1 1"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                data-testid="crop-result"
+                data-loops={resultLoops.length}
+              >
+                <path
+                  fillRule="evenodd"
+                  d={resultLoops.map((l) => `M${l.map((p) => p.join(',')).join('L')}Z`).join('')}
+                />
               </svg>
             )}
+            {poly &&
+              poly.length >= 2 &&
+              showTools &&
+              s.tool !== 'brush' &&
+              s.tool !== 'erase' &&
+              (lassoPts || !resultLoops) && (
+                <svg className="crop-poly" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+                  {lassoPts ? (
+                    <polyline points={poly.map((p) => p.join(',')).join(' ')} />
+                  ) : (
+                    <polygon points={poly.map((p) => p.join(',')).join(' ')} data-testid="crop-polygon" />
+                  )}
+                </svg>
+              )}
             {showTools && s.tool === 'lasso' && (
-              <div className="crop-lasso" data-testid="crop-lasso" onPointerDown={startLasso}>
-                <i
-                  ref={fingerRef}
-                  className="brush-finger"
-                  data-testid="brush-finger"
-                  style={{ display: 'none' }}
-                />
-                <i
-                  ref={cursorRef}
-                  className="brush-cursor"
-                  data-testid="brush-cursor"
-                  style={{ display: 'none', width: 18, height: 18 }}
-                />
-              </div>
+              <div className="crop-lasso" data-testid="crop-lasso" onPointerDown={startLasso} />
             )}
             {showTools && (s.tool === 'brush' || s.tool === 'erase') && (
-              <div className="crop-paint" data-testid="crop-paint" onPointerDown={startPaint}>
-                <i
-                  ref={fingerRef}
-                  className="brush-finger"
-                  data-testid="brush-finger"
-                  style={{ display: 'none' }}
-                />
-                <i
-                  ref={cursorRef}
-                  className="brush-cursor"
-                  data-testid="brush-cursor"
-                  style={{ display: 'none', width: s.brush * fw * zoom.z, height: s.brush * fw * zoom.z }}
-                />
-              </div>
+              <div className="crop-paint" data-testid="crop-paint" onPointerDown={startPaint} />
             )}
             {showTools && s.tool === 'rect' && (
               <div
@@ -701,6 +765,23 @@ function Editor() {
             )}
           </div>
         </div>
+        {showTools && (s.tool === 'lasso' || s.tool === 'brush' || s.tool === 'erase') && (
+          // 手指圓點、焦點圓放在放大層外面：大小是螢幕上的實際大小，不會跟著畫面放大
+          <div className="ce-marks" aria-hidden="true">
+            <i
+              ref={fingerRef}
+              className={`brush-finger ${dot}`}
+              data-testid="brush-finger"
+              style={{ display: 'none' }}
+            />
+            <i
+              ref={cursorRef}
+              className={`brush-cursor${markPx < 8 ? ' tiny' : ''}`}
+              data-testid="brush-cursor"
+              style={{ display: 'none', width: markPx, height: markPx, ['--d' as string]: `${markPx}px` }}
+            />
+          </div>
+        )}
       </div>
 
       <div className="ce-bar" data-testid="crop-bar">
@@ -811,6 +892,18 @@ function Editor() {
                     }}
                   />
                 </div>
+                <button
+                  className="chip"
+                  data-testid="crop-dot"
+                  aria-label={`圓點大小 ${DOT_NAME[dot]}`}
+                  onClick={() => {
+                    const n = DOTS[(DOTS.indexOf(dot) + 1) % DOTS.length]!;
+                    saveDot(n);
+                    setDot(n);
+                  }}
+                >
+                  圓點 {DOT_NAME[dot]}
+                </button>
                 {/* 一直都在（沒有形狀時停用）：放開手指前後工具區的高度才不會變，預覽不會被壓扁 */}
                 <button
                   className="chip"
@@ -838,6 +931,18 @@ function Editor() {
                   }}
                 >
                   看棋盤格
+                </button>
+                <button
+                  className="chip"
+                  data-testid="crop-dot"
+                  aria-label={`圓點大小 ${DOT_NAME[dot]}`}
+                  onClick={() => {
+                    const n = DOTS[(DOTS.indexOf(dot) + 1) % DOTS.length]!;
+                    saveDot(n);
+                    setDot(n);
+                  }}
+                >
+                  圓點 {DOT_NAME[dot]}
                 </button>
               </div>
               <div className="paint-size">

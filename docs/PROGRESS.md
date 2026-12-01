@@ -8,7 +8,7 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：Z37（巨字橫移＋其他 7 式整句流進來停在中間）、〔大小〕補全 65 式、Z38 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z37／Z38
+- **下一步**：feedback-19 的 Z39–Z43 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z39–Z43。桌面圖示跟主題變色（`docs/plans/2026-12-01-theme-icon.md`）還沒做
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -89,6 +89,27 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-01 Z39–Z43 版型格子轉場／底色＋裁切圓點、捏合、粉色線（claude/zen-tesla-v3brj5）
+  - 做了什麼：Z40 格子素材移開也墊底色；Z39 合成器舊圖層放最下面、有貼圖就刪、剛結束的 A 一定刪；Z42 手指追蹤清幽靈手指；Z41 圓點移到放大層外、小空心圈、〔圓點〕大小；Z43 粉色線＝最後留下範圍的輪廓、重新圈清筆畫
+  - 動了哪些檔：src/engine/{scene,compositor,player,staleLayers,contours}.ts、src/app/editor/{CropEditor,cropTouch}.tsx/ts、src/store/cropStore.ts、src/app/styles.css、sceneCell/staleLayers/contours/cropTouch 測試、e2e/z40-cell-fill、e2e/z42-pinch、docs
+  - 驗證：✅ 單元測試 1293 個、lint、build、e2e 36 個（裁切、版型、轉場相關）  🟡 只在 Chromium  🔴 Z39 沒有 e2e（需要新的除錯鉤子）、iPhone 真機還沒看
+  - 使用者的決定/回饋：選 A（版型兩項＋裁切三項全修）
+  - 踩到的坑：格子素材在 e2e 裡要設 `cellEdit: true` 才不會被 `guardCell` 拉回洞裡；`react-hooks/set-state-in-effect` 不准在 effect 裡 setState，衍生資料用 useMemo
+- 2026-12-01 規劃裁切 Z41–Z43（claude/zen-tesla-v3brj5）
+  - 做了什麼：看兩段裁切錄影＋查程式：手指圓點、焦點圓在放大層裡面（圓點跟著放大、焦點圓被放大兩次）；捏合靠 pointer 計數，iPhone 漏收 pointerup 會留下幽靈手指；自由裁切粉色線只畫多邊形、不管筆畫
+  - 動了哪些檔：docs/plans/2026-12-01-feedback-19.md、docs/PROGRESS.md
+  - 驗證：🔴 只有規劃
+  - 使用者的決定/回饋：「操控圓點沒有打小控制…放大縮小影像時…塗抹會變成縮放…自由裁切應該要貼合我保留到地方」
+- 2026-12-01 規劃 feedback-19：版型格子轉場後跳回、移開的格子沒有底色（claude/zen-tesla-v3brj5）
+  - 做了什麼：逐格量使用者錄影第一格亮度 → 溶接結束瞬間變回前一段、靜止 1.2 秒；查到合成器「有圖層沒準備好就留舊圖層」而且舊圖層被擠到最上面。第二格：底色層只在素材被裁成形狀時才畫
+  - 動了哪些檔：docs/plans/2026-12-01-feedback-19.md、docs/PROGRESS.md
+  - 驗證：🔴 只有規劃（錄影分析圖只放 scratchpad）
+  - 使用者的決定/回饋：「第一格的素材剛透過特效轉場到第二個素材，又跳回第一個素材…第二格我把影像往下移…沒有色塊底層」
+- 2026-12-01 規劃：桌面圖示跟著主題變色（claude/zen-tesla-v3brj5）
+  - 做了什麼：查 iOS 限制（圖示是加入主畫面那一刻的 apple-touch-icon 存下來的，之後不能改）→ 規劃：四主題各一張圖示、換主題時替換 apple-touch-icon 的 href、設定頁提示「選好主題再重新加入主畫面」
+  - 動了哪些檔：docs/plans/2026-12-01-theme-icon.md、docs/PROGRESS.md
+  - 驗證：🔴 只有規劃
+  - 使用者的決定/回饋：「存到桌面的快捷鍵可以根據我的主題變顏色嗎」
 - 2026-12-01 Z37 其他 7 式整句流進來＋〔大小〕補全（claude/zen-tesla-v3brj5）
   - 做了什麼：多層跑馬燈、膠帶、斜帶、點陣看板、直排對流、遠近直書、重複波浪〔停在最後畫面〕改成整句照原方向依序流進來、減速停住（arrive／rest(s,p)／arrival）；65 式的字都跟著〔大小〕（sizeK）
   - 動了哪些檔：src/engine/kinetic/{core}.ts、kinetic/fx/{flow,swap,in,mv,sp}.ts、kinetic.test.ts、e2e/z37-arrive.spec.ts、docs

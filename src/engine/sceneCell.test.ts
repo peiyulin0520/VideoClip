@@ -91,13 +91,74 @@ describe('版型格子裡的轉場：素材要在格子裡', () => {
   });
 });
 
+describe('版型格子：素材移開也墊格子底色（Z40）', () => {
+  const fillIds = (layers: ReturnType<typeof buildScene>) => layers.filter((l) => l.id.startsWith('fill-'));
+  const frameOf = (d: ReturnType<typeof s>['project'] & object) =>
+    d.tracks
+      .flatMap((x) => x.items)
+      .find((i) => (i as VideoItem).group && !(i as VideoItem).cell && i.type !== 'text')!;
+  it('沒裁形狀、只是往下移：空檔〔色塊〕／〔停格〕都有底色且在素材下面；〔透明〕沒有', () => {
+    mk();
+    s().apply((d) => {
+      const c = d.tracks.find((x) => x.groupRole === 'cell')!;
+      (c.items[0] as VideoItem).transform.y += 0.3;
+      (frameOf(d) as VideoItem).gapMode = 'fill';
+    });
+    const layers = buildScene(s().project!, 2, W, H, provide as never, {});
+    const fills = fillIds(layers);
+    expect(fills).toHaveLength(1);
+    const cellId = (cellOf().items[0] as Item).id;
+    expect(layers.findIndex((l) => l.id === fills[0]!.id)).toBeLessThan(
+      layers.findIndex((l) => l.id === cellId),
+    );
+    s().apply((d) => {
+      (frameOf(d) as VideoItem).gapMode = 'hold';
+    });
+    expect(fillIds(buildScene(s().project!, 2, W, H, provide as never, {}))).toHaveLength(1);
+    s().apply((d) => {
+      (frameOf(d) as VideoItem).gapMode = 'none';
+    });
+    expect(fillIds(buildScene(s().project!, 2, W, H, provide as never, {}))).toHaveLength(0);
+  });
+  it('同一格兩列同時有素材：只有一個底色層', () => {
+    mk();
+    s().apply((d) => {
+      (frameOf(d) as VideoItem).gapMode = 'fill';
+      const c = d.tracks.find((x) => x.groupRole === 'cell')!;
+      const idx = d.tracks.indexOf(c);
+      const row2 = JSON.parse(JSON.stringify(c));
+      row2.id = 'row2';
+      row2.items = (row2.items as Item[]).map((i) => ({ ...i, id: `${i.id}-r2` }));
+      d.tracks.splice(idx + 1, 0, row2);
+    });
+    expect(fillIds(buildScene(s().project!, 2, W, H, provide as never, {})).length).toBeLessThanOrEqual(1);
+  });
+  it('轉場中的格子（沒裁形狀）也墊底色', () => {
+    mk();
+    s().apply((d) => {
+      (frameOf(d) as VideoItem).gapMode = 'fill';
+    });
+    expect(fillIds(buildScene(s().project!, 4, W, H, provide as never, {}))).toHaveLength(1);
+  });
+});
+
 describe('版型格子裡素材被裁成形狀：墊格子底色（Z26）', () => {
   const fillIds = (layers: ReturnType<typeof buildScene>) => layers.filter((l) => l.id.startsWith('fill-'));
   it('素材有 mask（多邊形）→ 圖層下面多一個格子大小的底色；沒裁、gapMode none 都沒有', () => {
     mk();
     const t = 2;
+    s().apply((d) => {
+      const f = d.tracks
+        .flatMap((x) => x.items)
+        .find((i) => (i as VideoItem).group && !(i as VideoItem).cell && i.type !== 'text')!;
+      (f as VideoItem).gapMode = 'none';
+    });
     expect(fillIds(buildScene(s().project!, t, W, H, provide as never, {}))).toHaveLength(0);
     s().apply((d) => {
+      const f = d.tracks
+        .flatMap((x) => x.items)
+        .find((i) => (i as VideoItem).group && !(i as VideoItem).cell && i.type !== 'text')!;
+      (f as VideoItem).gapMode = 'hold';
       const c = d.tracks.find((x) => x.groupRole === 'cell')!;
       (c.items[0] as VideoItem).mask = [
         [0.2, 0.2],

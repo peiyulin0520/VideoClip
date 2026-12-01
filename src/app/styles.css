@@ -2080,6 +2080,7 @@ button {
   overflow: visible;
 }
 .crop-poly polygon,
+.crop-poly path,
 .crop-poly polyline {
   fill: rgba(255, 77, 141, 0.18);
   stroke: #ff4d8d;
@@ -2854,10 +2855,13 @@ button {
   transform: translate(-50%, -50%);
   border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35);
   pointer-events: none;
+  box-sizing: border-box;
 }
-/* 焦點圓中間一個十字 */
+/* 焦點圓中間一個十字（長度不超過圈的 60%；圈很小時不畫十字，免得蓋住筆刷） */
 .brush-cursor::before,
 .brush-cursor::after {
   content: '';
@@ -2869,22 +2873,48 @@ button {
   transform: translate(-50%, -50%);
 }
 .brush-cursor::before {
-  width: 11px;
+  width: min(11px, calc(var(--d, 18px) * 0.6));
   height: 1.5px;
 }
 .brush-cursor::after {
   width: 1.5px;
-  height: 11px;
+  height: min(11px, calc(var(--d, 18px) * 0.6));
 }
-/* 手指圓 A：白色實心 */
+.brush-cursor.tiny::before,
+.brush-cursor.tiny::after {
+  display: none;
+}
+/* 手指圓點：預設小的空心圈（小 14px、中 22px 空心；大 30px 實心）；放在放大層外面，不跟著畫面放大 */
 .brush-finger {
   position: absolute;
-  width: 30px;
-  height: 30px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background: transparent;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.brush-finger.md {
+  width: 22px;
+  height: 22px;
+}
+.brush-finger.lg {
+  width: 30px;
+  height: 30px;
+  border: 0;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45);
+}
+/* 圓點放在舞台上（放大層外面），不接觸摸 */
+.ce-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
