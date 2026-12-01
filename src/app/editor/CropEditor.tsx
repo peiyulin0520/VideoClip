@@ -72,6 +72,25 @@ const readSoftCheck = (): boolean => {
     return false;
   }
 };
+type Dot = 'sm' | 'md' | 'lg';
+const DOTS: Dot[] = ['sm', 'md', 'lg'];
+const DOT_NAME: Record<Dot, string> = { sm: '小', md: '中', lg: '大' };
+const readDot = (): Dot => {
+  try {
+    const v = localStorage.getItem('vc-crop-dot');
+    if (v === 'sm' || v === 'md' || v === 'lg') return v;
+  } catch {
+    /* 沒有儲存空間就用預設 */
+  }
+  return 'sm';
+};
+const saveDot = (v: Dot) => {
+  try {
+    localStorage.setItem('vc-crop-dot', v);
+  } catch {
+    /* ignore */
+  }
+};
 const saveSoftCheck = (v: boolean) => {
   try {
     localStorage.setItem(SOFT_KEY, v ? 'check' : 'shade');
@@ -200,6 +219,7 @@ function Editor() {
   // 去掉的地方怎麼顯示：一般＝變暗＋斜線；檢查結果＝不透明棋盤格；筆刷、橡皮擦＝只把素材變暗（看得到要畫哪裡），
   // 打開〔看棋盤格〕改成半透明棋盤格。都沒有粉紅框線，直接在上面刷
   const [softCheck, setSoftCheck] = useState(readSoftCheck);
+  const [dot, setDot] = useState<Dot>(readDot);
   const softRef = useRef(softCheck);
   useEffect(() => {
     softRef.current = softCheck;
@@ -264,17 +284,21 @@ function Editor() {
   const showMarks = (ev: { clientX: number; clientY: number }, focus: Pt | null) => {
     const f = fingerRef.current;
     const c = cursorRef.current;
-    const raw = rawPoint(ev);
+    const st = stageRef.current?.getBoundingClientRect();
+    const fr = frameRef.current?.getBoundingClientRect();
+    if (!st || !fr) return;
+    const reach = useCrop.getState().s?.reach ?? 0;
     if (f) {
-      f.style.display = focus ? 'block' : 'none';
-      f.style.left = `${raw[0] * 100}%`;
-      f.style.top = `${raw[1] * 100}%`;
+      // 距離 0＝手指就在焦點圓上，不畫手指圓點（不擋住筆刷）
+      f.style.display = focus && reach > 0 ? 'block' : 'none';
+      f.style.left = `${ev.clientX - st.left}px`;
+      f.style.top = `${ev.clientY - st.top}px`;
     }
     if (c) {
       c.style.display = focus ? 'block' : 'none';
       if (focus) {
-        c.style.left = `${focus[0] * 100}%`;
-        c.style.top = `${focus[1] * 100}%`;
+        c.style.left = `${fr.left - st.left + focus[0] * fr.width}px`;
+        c.style.top = `${fr.top - st.top + focus[1] * fr.height}px`;
       }
     }
   };
@@ -562,6 +586,8 @@ function Editor() {
   };
 
   const c = s.crop;
+  // 焦點圓在螢幕上的直徑：筆刷＝粗細 × 畫面寬 × 放大倍率（只乘一次）；自由裁切是固定的小圓
+  const markPx = s.tool === 'lasso' ? 18 : Math.max(Math.round(s.brush * fw * zoom.z), 2);
   const poly = lassoPts ?? s.mask;
   const kept = keepSize(c);
   const PRESETS: { key: string; label: string; ratio: number | null }[] = [
@@ -668,36 +694,10 @@ function Editor() {
               </svg>
             )}
             {showTools && s.tool === 'lasso' && (
-              <div className="crop-lasso" data-testid="crop-lasso" onPointerDown={startLasso}>
-                <i
-                  ref={fingerRef}
-                  className="brush-finger"
-                  data-testid="brush-finger"
-                  style={{ display: 'none' }}
-                />
-                <i
-                  ref={cursorRef}
-                  className="brush-cursor"
-                  data-testid="brush-cursor"
-                  style={{ display: 'none', width: 18, height: 18 }}
-                />
-              </div>
+              <div className="crop-lasso" data-testid="crop-lasso" onPointerDown={startLasso} />
             )}
             {showTools && (s.tool === 'brush' || s.tool === 'erase') && (
-              <div className="crop-paint" data-testid="crop-paint" onPointerDown={startPaint}>
-                <i
-                  ref={fingerRef}
-                  className="brush-finger"
-                  data-testid="brush-finger"
-                  style={{ display: 'none' }}
-                />
-                <i
-                  ref={cursorRef}
-                  className="brush-cursor"
-                  data-testid="brush-cursor"
-                  style={{ display: 'none', width: s.brush * fw * zoom.z, height: s.brush * fw * zoom.z }}
-                />
-              </div>
+              <div className="crop-paint" data-testid="crop-paint" onPointerDown={startPaint} />
             )}
             {showTools && s.tool === 'rect' && (
               <div
@@ -727,6 +727,23 @@ function Editor() {
             )}
           </div>
         </div>
+        {showTools && (s.tool === 'lasso' || s.tool === 'brush' || s.tool === 'erase') && (
+          // 手指圓點、焦點圓放在放大層外面：大小是螢幕上的實際大小，不會跟著畫面放大
+          <div className="ce-marks" aria-hidden="true">
+            <i
+              ref={fingerRef}
+              className={`brush-finger ${dot}`}
+              data-testid="brush-finger"
+              style={{ display: 'none' }}
+            />
+            <i
+              ref={cursorRef}
+              className={`brush-cursor${markPx < 8 ? ' tiny' : ''}`}
+              data-testid="brush-cursor"
+              style={{ display: 'none', width: markPx, height: markPx, ['--d' as string]: `${markPx}px` }}
+            />
+          </div>
+        )}
       </div>
 
       <div className="ce-bar" data-testid="crop-bar">
@@ -837,6 +854,18 @@ function Editor() {
                     }}
                   />
                 </div>
+                <button
+                  className="chip"
+                  data-testid="crop-dot"
+                  aria-label={`圓點大小 ${DOT_NAME[dot]}`}
+                  onClick={() => {
+                    const n = DOTS[(DOTS.indexOf(dot) + 1) % DOTS.length]!;
+                    saveDot(n);
+                    setDot(n);
+                  }}
+                >
+                  圓點 {DOT_NAME[dot]}
+                </button>
                 {/* 一直都在（沒有形狀時停用）：放開手指前後工具區的高度才不會變，預覽不會被壓扁 */}
                 <button
                   className="chip"
@@ -864,6 +893,18 @@ function Editor() {
                   }}
                 >
                   看棋盤格
+                </button>
+                <button
+                  className="chip"
+                  data-testid="crop-dot"
+                  aria-label={`圓點大小 ${DOT_NAME[dot]}`}
+                  onClick={() => {
+                    const n = DOTS[(DOTS.indexOf(dot) + 1) % DOTS.length]!;
+                    saveDot(n);
+                    setDot(n);
+                  }}
+                >
+                  圓點 {DOT_NAME[dot]}
                 </button>
               </div>
               <div className="paint-size">

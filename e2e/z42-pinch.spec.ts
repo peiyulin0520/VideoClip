@@ -58,3 +58,53 @@ test('幽靈手指：兩指按下、只收到一根的放開之後，一指塗�
   expect(await keepAlpha(page, 0.4, 0.3)).toBe(true); // 刷到的地方留下來
   expect(await keepAlpha(page, 0.9, 0.9)).toBe(false);
 });
+
+// Z41：手指圓點、焦點圓不跟著畫面放大；距離 0 不畫手指圓點；〔圓點〕可選大小
+test('Z41 放大 200% 後：焦點圓的螢幕直徑＝粗細 × 畫面寬（只放大一次）；手指圓點大小不變；距離 0 沒有手指圓點；〔圓點〕可切', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await setup(page);
+  await page.getByTestId('crop-tool-brush').tap();
+  await page.getByLabel('粗細').fill('5');
+  await page.getByLabel('距離').fill('60');
+  const dia = async (id: string) => (await page.getByTestId(id).boundingBox())!.width;
+  const hold = async () => {
+    const st = (await page.getByTestId('crop-stage').boundingBox())!;
+    await page.mouse.move(st.x + st.width / 2, st.y + st.height * 0.7);
+    await page.mouse.down();
+    await page.mouse.move(st.x + st.width / 2 + 10, st.y + st.height * 0.7, { steps: 3 });
+  };
+  await hold();
+  const f1 = await dia('brush-finger');
+  const c1 = await dia('brush-cursor');
+  const fw1 = (await page.getByTestId('crop-frame').boundingBox())!.width;
+  expect(c1).toBeGreaterThan(fw1 * 0.05 - 3);
+  expect(c1).toBeLessThan(fw1 * 0.05 + 3);
+  expect(f1).toBeLessThan(18); // 預設小圓點
+  await page.mouse.up();
+  await page.getByRole('button', { name: '放大畫面' }).tap();
+  await page.getByRole('button', { name: '放大畫面' }).tap();
+  await page.getByRole('button', { name: '放大畫面' }).tap();
+  const zoomPct =
+    Number.parseInt((await page.getByTestId('crop-zoom').innerText()).replace('%', ''), 10) / 100;
+  expect(zoomPct).toBeGreaterThan(1.5);
+  await hold();
+  const f2 = await dia('brush-finger');
+  const c2 = await dia('brush-cursor');
+  expect(Math.abs(f2 - f1)).toBeLessThan(1); // 手指圓點不跟著放大
+  expect(Math.abs(c2 - c1 * zoomPct)).toBeLessThan(4); // 焦點圓＝粗細 × 放大後的畫面寬（只乘一次）
+  await page.mouse.up();
+  // 距離 0：不畫手指圓點
+  await page.getByLabel('距離').fill('0');
+  await hold();
+  await expect(page.getByTestId('brush-finger')).toBeHidden();
+  await page.mouse.up();
+  // 〔圓點〕切到大：30px
+  await page.getByLabel('距離').fill('60');
+  await page.getByTestId('crop-dot').tap();
+  await page.getByTestId('crop-dot').tap();
+  await hold();
+  expect(await dia('brush-finger')).toBeGreaterThan(28);
+  await page.mouse.up();
+});
