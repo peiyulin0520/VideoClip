@@ -162,6 +162,23 @@ export class Player {
     rejName: string;
     pauses: Record<string, number>;
   } = { seam: '', rejects: 0, rejName: '', pauses: {} };
+  /** 暫停時動態字卡預覽畫什麼：'final'＝播放時真的會看到的那一格（預設，所見即所得）；'now'＝當下這一格（一格一格看特效）。記在這支手機上 */
+  kineticPause: 'final' | 'now' = (() => {
+    try {
+      return localStorage.getItem('vc-kn-pause') === 'now' ? 'now' : 'final';
+    } catch {
+      return 'final';
+    }
+  })();
+  setKineticPause(mode: 'final' | 'now') {
+    this.kineticPause = mode;
+    try {
+      localStorage.setItem('vc-kn-pause', mode);
+    } catch {
+      /* 沒有儲存空間就算了 */
+    }
+    if (!this.playing) this.render(this.t);
+  }
   /** 測試用：讓 <video> 的 play() 晚這麼多毫秒才呼叫（模擬 iPhone 的起跑延遲） */
   playDelayMs = 0;
   private transHeavyTold = false;
@@ -952,7 +969,7 @@ export class Player {
           srcH: el.videoHeight || asset.height,
         };
       },
-      { guardCells: !this.patch },
+      { guardCells: !this.patch, kineticFinal: !this.playing && this.kineticPause === 'final' },
     );
 
     this.videoCount = used.size;

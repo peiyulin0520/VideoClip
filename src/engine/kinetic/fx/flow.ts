@@ -43,19 +43,42 @@ export const FX_FLOW: KineticDef[] = [
     subLabel: '底部小字',
     len: () => null,
     // 停下來：巨字一行置中（縮到整句放得下）＋底部強調色窄帶上的小字
-    rest(s) {
+    rest(s, p = 1) {
       const { g, W, H, cqmin } = s;
       const area = H - 10 * cqmin;
+      // 一份整句字：字的大小＝整句放得下的大小 ×〔大小〕，從頭到尾一樣；p＝0→1 照原本的方向流進來（上面大字由右往左、底下小字由左往右），減速停在中間
+      const left = Math.pow(1 - clamp(p), 3); // 還剩多少路沒走（減速）
       const { rows, px, step } = stackWords(s, 58 * cqmin, W * 0.94, area * 0.92);
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, W, area);
+      g.clip();
       rows.forEach((w, i) =>
-        centerText(s, w, W / 2, area / 2 + (i - (rows.length - 1) / 2) * px * step, px, s.fg),
+        centerText(s, w, W / 2 + left * W, area / 2 + (i - (rows.length - 1) / 2) * px * step, px, s.fg),
       );
+      g.restore();
       const sh = 5.6 * cqmin * 1.2 + 3.2 * cqmin;
       g.fillStyle = s.hi;
       g.fillRect(0, H - sh, W, sh);
       const sub = s.sub ?? s.words.join('・');
-      centerText(s, sub, W / 2, H - sh / 2, fitLine(s, sub, 5.6 * cqmin, W * 0.94, 700), s.hifg, 700);
+      g.save();
+      g.beginPath();
+      g.rect(0, H - sh, W, sh);
+      g.clip();
+      centerText(
+        s,
+        sub,
+        W / 2 - left * W,
+        H - sh / 2,
+        fitLine(s, sub, 5.6 * cqmin, W * 0.94, 700),
+        s.hifg,
+        700,
+      );
+      g.restore();
     },
+    // 〔停在最後畫面〕：從頭到尾用 rest 畫（一份整句字流進來停在中間），流進來要 2 秒（字卡的長度會自動配合，Z36）
+    arrive: true,
+    hold: () => 2,
     hit: [0, 0.2, 1, 0.6],
     draw(s, t) {
       const { g, W, H, cqmin } = s;

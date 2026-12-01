@@ -9,6 +9,8 @@ export async function createProjectWith(page: Page, files: string[]) {
   await page.addInitScript(() => {
     localStorage.setItem('vc-debug', '1');
     localStorage.setItem('vc-skip-onboarding', '1');
+    // 暫停時動態字卡預覽預設畫「完成畫面」（Z38）；既有測試要看特定時間那一格，所以預設用「當下這一格」，Z38 的測試自己改
+    if (!localStorage.getItem('vc-kn-pause')) localStorage.setItem('vc-kn-pause', 'now');
     // 時間軸每一類各自收合（記在 vc-tl-cats，預設全部展開）；要測收合的測試自己設定
   });
   await page.goto('./');

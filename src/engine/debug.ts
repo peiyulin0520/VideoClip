@@ -41,7 +41,7 @@ export function installDebugHook(player: Player) {
       H: number,
       words?: string[],
       settle?: number,
-      opts?: { letterEm?: number; lineK?: number },
+      opts?: { letterEm?: number; lineK?: number; hold?: boolean; sizeK?: number },
     ) => {
       const def = kineticById(id);
       if (!def) return null;
@@ -63,6 +63,8 @@ export function installDebugHook(player: Player) {
           settle,
           letterEm: opts?.letterEm,
           lineK: opts?.lineK,
+          hold: opts?.hold,
+          sizeK: opts?.sizeK,
         },
         t,
       );

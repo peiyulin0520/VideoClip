@@ -8,7 +8,7 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：PR #27（Z32–Z36）已合併。使用者回報流動式（巨字橫移）沒流完所有字、最後變一行小字 → **照 `docs/plans/2026-11-27-feedback-18.md` 的 Z37（使用者建議：〔停在最後畫面〕時流動的 8 式一開始就用整句放得下的大小，一份整句照原方向流進來、減速停在中間；停點＝流進來的時間）**；加 **Z38（暫停時預覽畫「全部字出現」的完成畫面、播放才跑特效；匯出不受影響）**，切 Sonnet 實作
+- **下一步**：Z38（暫停預覽畫播放時的樣子）、〔大小〕連動（fit／fitN 系）、巨字橫移的 Z37 已做完在分支（還沒進 PR）；等使用者看 `docs/screenshots/feedback-18/z37-crawl-arrive.png` 確認效果，再把「整句流進來停在中間」做到其他 7 個流動式（多層跑馬燈、膠帶、斜帶、點陣看板、直排對流、遠近直書、重複波浪：各自的 `rest(s, p)`＋`arrive: true`＋`hold`）；〔大小〕還有寫死 cqmin 的式子沒連動
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -89,6 +89,11 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-01 Z38 暫停預覽＋〔大小〕連動＋Z37 巨字橫移（claude/zen-tesla-v3brj5）
+  - 做了什麼：暫停時預覽畫 `finalTime` 那一格（hold＝停點、loop＝最長詞完整出現、流動＝poster），按播放才跑；細調面板可切〔當下這一格〕；字的大小跟文字〔大小〕（sizeK，sizeOn 才開）；巨字橫移〔停在最後畫面〕改成一份整句從右流進來、減速停在中間，字一樣大（arrive／rest(s,p)）
+  - 動了哪些檔：src/engine/{scene,player}.ts、src/engine/kinetic/{core,render,hold}.ts、kinetic/fx/flow.ts、src/app/editor/{TextPanel}.tsx、src/app/editor/tabs/EffectTab.tsx、src/store/actions.ts、src/model/types.ts、src/engine/debug.ts、e2e/{helpers,z37-crawl,z38-pause}.spec.ts、docs
+  - 驗證：✅ 單元測試 1274 個、lint、build、e2e 31 個（z37／z38／z36／z35／z34／feedback14／kinetic-hold／k0／k05／z22／z23／z28）；對照圖 docs/screenshots/feedback-18/z37-crawl-arrive.png（自編的字）  🟡 只在 Chromium  🔴 iPhone 真機還沒看
+  - 使用者的決定/回饋：選 A（先做 Z38＋巨字橫移，截圖確認再做其他 7 式）
 - 2026-11-27 規劃 Z37（流動式整句流完再聚成整句）（claude/zen-tesla-v3brj5）
   - 做了什麼：看 15:10 錄影：巨字橫移在寬扁的框裡只流了兩個字就收尾、淡成一行小字。原因：流動式的停點用縮圖那一格（1.5 秒），Z36 拿它算速度 → 夾到 0.25 倍；收尾是交叉淡化成另一張縮小的圖
   - 動了哪些檔：docs/plans/2026-11-27-feedback-18.md、docs/PROGRESS.md
