@@ -137,7 +137,7 @@ export const FX_SP: KineticDef[] = [
       let str = unit;
       while (wlen(str + unit) <= 27) str += unit;
       const chars = cs(str);
-      const fs = Math.min(14, 392 / wlen(str));
+      const fs = Math.min(14, 392 / wlen(str)) * (s.sizeK ?? 1);
       g.save();
       g.translate((W - 320 * k) / 2, (H - 180 * k) / 2);
       g.scale(k, k);
@@ -166,7 +166,7 @@ export const FX_SP: KineticDef[] = [
       });
       g.restore();
       // 中央的詞（強調色）
-      g.font = fontOf(s, Math.min(40, 98 / wlen(center)));
+      g.font = fontOf(s, Math.min(40, 98 / wlen(center)) * (s.sizeK ?? 1));
       g.fillStyle = s.hi;
       g.textAlign = 'center';
       g.textBaseline = 'middle';

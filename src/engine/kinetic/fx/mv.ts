@@ -254,7 +254,7 @@ export const FX_MV: KineticDef[] = [
       const tt = t % D;
       const out = E.in(seg(tt, 3.4, 3.7));
       // 100em×56em 的一塊（1em ＝ min(0.9cqw, 1.5cqh)）；4 個詞大小、方向都不同，一拍一個拼成一整塊
-      const em = Math.min(0.9 * cqw, 1.5 * cqh);
+      const em = Math.min(0.9 * cqw, 1.5 * cqh) * (s.sizeK ?? 1);
       const ox = (W - 100 * em) / 2;
       const oy = (H - 56 * em) / 2;
       const SL = [

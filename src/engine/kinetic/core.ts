@@ -149,6 +149,16 @@ export function splitWords(text: string): string[] {
 }
 
 // ---------- 畫字 ----------
+/**
+ * 〔停在最後畫面〕整句字「流進來」的進度：第 i 個（共 n 個）元素「還剩多少路沒走」（1→0，三次方減速停住）。
+ * 元素依序出發（i 越大越晚），每個元素佔整段進度的 span；n＝1 就是整段。
+ */
+export function arrival(p: number, i: number, n: number, span = 0.5): number {
+  const start = n > 1 ? (i * (1 - span)) / (n - 1) : 0;
+  const q = clamp((p - start) / (n > 1 ? span : 1));
+  return Math.pow(1 - q, 3);
+}
+
 /** 整句字排一行，放得進 maxW 的字高（px，最大 maxPx） */
 export function fitLine(s: Stage, text: string, maxPx: number, maxW: number, weight = 900): number {
   s.g.font = fontOf(s, 100, weight);

@@ -8,7 +8,7 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：巨字橫移的 Z37 再調整（大字＋固定間距＋色帶整組置中、兩行照閱讀順序）已做完在分支（還沒進 PR）；等使用者看 `docs/screenshots/feedback-18/z37-crawl-arrive.png` 確認，再做其他 7 個流動式的「整句流進來停在中間」（各自 `rest(s, p)`＋`arrive: true`＋`hold`）與〔大小〕補到寫死 cqmin 的式子
+- **下一步**：Z37（巨字橫移＋其他 7 式整句流進來停在中間）、〔大小〕補全 65 式、Z38 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z37／Z38
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -89,6 +89,11 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-01 Z37 其他 7 式整句流進來＋〔大小〕補全（claude/zen-tesla-v3brj5）
+  - 做了什麼：多層跑馬燈、膠帶、斜帶、點陣看板、直排對流、遠近直書、重複波浪〔停在最後畫面〕改成整句照原方向依序流進來、減速停住（arrive／rest(s,p)／arrival）；65 式的字都跟著〔大小〕（sizeK）
+  - 動了哪些檔：src/engine/kinetic/{core}.ts、kinetic/fx/{flow,swap,in,mv,sp}.ts、kinetic.test.ts、e2e/z37-arrive.spec.ts、docs
+  - 驗證：✅ 單元測試 1277 個、lint、build、e2e 31 個；對照圖 docs/screenshots/feedback-18/z37-arrive-sheet.png（自編的字）  🟡 只在 Chromium  🔴 iPhone 真機還沒看
+  - 使用者的決定/回饋：選 A（其他 7 式照同樣方式做，再把〔大小〕補到所有特效）
 - 2026-12-01 Z37 巨字橫移再調整（claude/zen-tesla-v3brj5）
   - 做了什麼：大字＋固定間距（4cqmin）＋副標色帶一組置中（〔大小〕變時副標跟著上下移）；兩行以上照閱讀順序入場（上排停好下排才進來，hold＝2 秒×行數）
   - 動了哪些檔：src/engine/kinetic/fx/flow.ts、kinetic.test.ts、e2e/z37-crawl.spec.ts、docs

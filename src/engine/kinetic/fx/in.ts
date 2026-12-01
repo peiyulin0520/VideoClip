@@ -112,7 +112,11 @@ export const FX_IN: KineticDef[] = [
       if (i < 0) return;
       const p = E.out(seg(tt - i * D, 0, 0.13));
       const sc = lerp(2.4, 1, p);
-      drawWord(s, S[i]!, W / 2, H / 2, 62 * cqmin, { sx: sc, sy: sc, rot: (i % 2 ? 1 : -1) * lerp(7, 0, p) });
+      drawWord(s, S[i]!, W / 2, H / 2, 62 * cqmin * (s.sizeK ?? 1), {
+        sx: sc,
+        sy: sc,
+        rot: (i % 2 ? 1 : -1) * lerp(7, 0, p),
+      });
     },
   },
   {
@@ -138,11 +142,12 @@ export const FX_IN: KineticDef[] = [
       const sizes = lineSizes(n, s.lines, s.wrap === 'auto');
       const rows = sizes.length;
       const widest = Math.max(...sizes);
-      const px = Math.min(
-        30 * cqmin,
-        ((84 / widest) * s.cqw) / (1.08 + (s.letterEm ?? 0)),
-        ((78 / rows) * s.cqh) / (1.25 * (s.lineK ?? 1)),
-      );
+      const px =
+        Math.min(
+          30 * cqmin,
+          ((84 / widest) * s.cqw) / (1.08 + (s.letterEm ?? 0)),
+          ((78 / rows) * s.cqh) / (1.25 * (s.lineK ?? 1)),
+        ) * (s.sizeK ?? 1);
       const out = 1 - seg(tt, total - 0.2, total);
       const starts = sizes.map((_, r) => sizes.slice(0, r).reduce((a, b) => a + b, 0));
       S.forEach((ch, i) => {

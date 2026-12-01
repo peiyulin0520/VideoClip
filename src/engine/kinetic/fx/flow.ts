@@ -1,5 +1,6 @@
 // 流動（09–16）。改寫自 claude-animated-text（MIT，© 2026 pound / POUND0423）。
 import {
+  arrival,
   band,
   centerText,
   clamp,
@@ -94,7 +95,7 @@ export const FX_FLOW: KineticDef[] = [
         s,
         unit,
         t * 0.55,
-        58 * cqmin,
+        58 * cqmin * (s.sizeK ?? 1),
         { x: 0, y: 0, w: W, h: H - 10 * cqmin },
         { min: 8, weight: 900 },
       );
@@ -122,26 +123,41 @@ export const FX_FLOW: KineticDef[] = [
     poster: 1,
     area: 'full',
     len: () => null,
-    // 停下來：五欄靜止，每欄一個詞（直排置中）
-    rest(s) {
-      const { W, H, cqmin } = s;
-      const cw = 15 * cqmin;
-      const gap = (W - 5 * cw) / 6;
+    // 停下來：五欄各一個詞（直排置中），照原本的方向（一欄往上、一欄往下）依序流進來、減速停住
+    rest(s, p = 1) {
+      const { g, W, H, cqmin } = s;
+      const cw = 15 * cqmin * (s.sizeK ?? 1);
+      const gap = Math.max((W - 5 * cw) / 6, 0);
       for (let i = 0; i < 5; i++) {
-        const cx = gap * (i + 1) + cw * i + cw / 2;
+        const x = gap * (i + 1) + cw * i;
+        const left = arrival(p, i, 5, 0.55);
         const chars = cs(pick(s.words, i));
         const px = Math.min(cw, (H * 0.8) / chars.length);
+        g.save();
+        g.beginPath();
+        g.rect(x, 0, cw, H);
+        g.clip();
         chars.forEach((ch, j) =>
-          centerText(s, ch, cx, H / 2 + (j - (chars.length - 1) / 2) * px, px, i % 2 ? s.hi : s.fg),
+          centerText(
+            s,
+            ch,
+            x + cw / 2,
+            H / 2 + (j - (chars.length - 1) / 2) * px + (i % 2 ? -1 : 1) * left * H,
+            px,
+            i % 2 ? s.hi : s.fg,
+          ),
         );
+        g.restore();
       }
     },
+    arrive: true,
+    hold: () => 3,
     hit: [0, 0.1, 1, 0.8],
     draw(s, t) {
       const { W, H, cqmin } = s;
       // 五欄直排，字高 15cqmin、欄寬＝一個字寬，等距排開（space-evenly）；一欄往上、一欄往下
-      const cw = 15 * cqmin;
-      const gap = (W - 5 * cw) / 6;
+      const cw = 15 * cqmin * (s.sizeK ?? 1);
+      const gap = Math.max((W - 5 * cw) / 6, 0);
       for (let i = 0; i < 5; i++) {
         const x = gap * (i + 1) + cw * i;
         marquee(
@@ -165,20 +181,23 @@ export const FX_FLOW: KineticDef[] = [
     poster: 1,
     area: 'full',
     len: () => null,
-    // 停下來：6 列都亮著（中間兩列強調色），每一列一個詞（把整句的詞都排進去）
-    rest(s) {
+    // 停下來：6 列都亮著（中間兩列強調色），每一列一個詞（把整句的詞都排進去）；從上到下依序亮起來
+    rest(s, p = 1) {
       const { W, H, cqmin, cqw } = s;
       const rows = 6;
-      const rowH = 11 * cqmin * 1.15;
+      const rowH = 11 * cqmin * 1.15 * (s.sizeK ?? 1);
       const gapY = 1.4 * cqmin;
       const top = (H - (rows * rowH + (rows - 1) * gapY)) / 2;
       for (let y = 0; y < rows; y++) {
         const word = pick(s.words, y);
         const n = wlen(word);
         const cols = clamp(Math.round(13 / n), 2, 8);
-        const px = Math.min(11 * cqmin, (84 / cols / n) * cqw);
+        const px = Math.min(11 * cqmin, (84 / cols / n) * cqw) * (s.sizeK ?? 1);
         const colW = (W - 6 * cqw) / cols;
-        const a = 0.35 + 0.65 * (1 - Math.abs(y - (rows - 1) / 2) / ((rows - 1) / 2));
+        const a =
+          (0.35 + 0.65 * (1 - Math.abs(y - (rows - 1) / 2) / ((rows - 1) / 2))) *
+          (1 - arrival(p, y, rows, 0.5));
+        if (a < 0.01) continue;
         for (let x = 0; x < cols; x++)
           drawWord(s, word, 3 * cqw + colW * (x + 0.5), top + rowH * (y + 0.5), px, {
             weight: 700,
@@ -187,6 +206,8 @@ export const FX_FLOW: KineticDef[] = [
           });
       }
     },
+    arrive: true,
+    hold: () => 3,
     hit: [0, 0.15, 1, 0.7],
     draw(s, t) {
       const { g, W, H, cqmin, cqw } = s;
@@ -195,7 +216,7 @@ export const FX_FLOW: KineticDef[] = [
       const cols = clamp(Math.round(13 / n), 2, 8);
       const rows = 6;
       // 同一個詞鋪成 6 列多欄的網格（欄等寬、左右各留 3cqw），亮度像波浪掃過
-      const px = Math.min(11 * cqmin, (84 / cols / n) * cqw);
+      const px = Math.min(11 * cqmin, (84 / cols / n) * cqw) * (s.sizeK ?? 1);
       const colW = (W - 6 * cqw) / cols;
       const rowH = px * 1.15;
       const gapY = 1.4 * cqmin;
@@ -223,8 +244,8 @@ export const FX_FLOW: KineticDef[] = [
     poster: 1,
     area: 'full',
     len: () => null,
-    // 停下來：兩條斜帶靜止，每條帶上一整句（縮到放得進畫面）
-    rest(s) {
+    // 停下來：兩條斜帶各一整句，照原本的方向（上面那條由右往左、下面那條由左往右）依序流進來、減速停住
+    rest(s, p = 1) {
       const { g, W, H, cqmin } = s;
       const bw = W * 1.6;
       const bh = 13 * cqmin * 1.1 + 3.4 * cqmin;
@@ -233,18 +254,23 @@ export const FX_FLOW: KineticDef[] = [
       const text = s.words.join(' ');
       const px = fitLine(s, text, 13 * cqmin, W * 0.82);
       [
-        { dy: -(bh + gap) / 2, bg: s.hi, fg: s.hifg },
-        { dy: (bh + gap) / 2, bg: s.fg, fg: s.paper },
-      ].forEach((b) => {
+        { dy: -(bh + gap) / 2, bg: s.hi, fg: s.hifg, dir: 1 },
+        { dy: (bh + gap) / 2, bg: s.fg, fg: s.paper, dir: -1 },
+      ].forEach((b, i) => {
         g.save();
         g.translate(W / 2 - b.dy * Math.sin(rad), H / 2 + b.dy * Math.cos(rad));
         g.rotate(rad);
         g.fillStyle = b.bg;
         g.fillRect(-bw / 2, -bh / 2, bw, bh);
-        centerText(s, text, 0, 0, px, b.fg);
+        g.beginPath();
+        g.rect(-bw / 2, -bh / 2, bw, bh);
+        g.clip();
+        centerText(s, text, b.dir * arrival(p, i, 2, 0.6) * W, 0, px, b.fg);
         g.restore();
       });
     },
+    arrive: true,
+    hold: () => 3,
     hit: [0, 0.25, 1, 0.5],
     draw(s, t) {
       const { W, H, cqmin } = s;
@@ -272,7 +298,7 @@ export const FX_FLOW: KineticDef[] = [
         color: s.hifg,
         unit: pick(s.words, 0) + '・',
         dist: t * 1.5,
-        px: 13 * cqmin,
+        px: 13 * cqmin * (s.sizeK ?? 1),
         min: 34,
       });
       band(s, {
@@ -285,7 +311,7 @@ export const FX_FLOW: KineticDef[] = [
         color: s.paper,
         unit: pick(s.words, 1) + '・',
         dist: -t * 1.1,
-        px: 13 * cqmin,
+        px: 13 * cqmin * (s.sizeK ?? 1),
         min: 34,
       });
     },
@@ -322,7 +348,7 @@ export const FX_FLOW: KineticDef[] = [
       const sentence = cs(s.words.join(' '));
       g.font = fontOf(s, 15, 900);
       const sw0 = g.measureText(sentence.join('')).width;
-      const size = Math.min(15, (15 * vw * 0.56) / Math.max(sw0, 1));
+      const size = Math.min(15, (15 * vw * 0.56) / Math.max(sw0, 1)) * (s.sizeK ?? 1);
       const sw = (sw0 * size) / 15;
       const L = sw + size * 1.2;
       const thick = size * (26 / 15);
@@ -388,8 +414,8 @@ export const FX_FLOW: KineticDef[] = [
     poster: 1,
     area: 'full',
     len: () => null,
-    // 停下來：四排靜止，每排一整句置中
-    rest(s) {
+    // 停下來：四排各一整句，照原本各排的方向（交錯由右、由左）從上到下依序流進來、減速停住
+    rest(s, p = 1) {
       const { g, H, W, cqmin } = s;
       const rows = [
         {
@@ -406,46 +432,67 @@ export const FX_FLOW: KineticDef[] = [
       const gap = 1.6 * cqmin;
       const text = s.words.join(' ');
       let y = (H - (rows.reduce((a, r) => a + r.h, 0) + gap * 3)) / 2;
-      for (const r of rows) {
+      rows.forEach((r, i) => {
         if (r.bg) {
           g.fillStyle = r.bg;
           g.fillRect(0, y, W, r.h);
         }
+        g.save();
+        g.beginPath();
+        g.rect(0, y, W, r.h);
+        g.clip();
         centerText(
           s,
           text,
-          W / 2,
+          W / 2 + (i % 2 ? -1 : 1) * arrival(p, i, 4, 0.5) * W,
           y + r.h / 2,
           fitLine(s, text, r.px, W * 0.94, r.weight),
           r.color,
           r.weight,
         );
+        g.restore();
         y += r.h + gap;
-      }
+      });
     },
+    arrive: true,
+    hold: () => 3,
     hit: [0, 0.15, 1, 0.7],
     draw(s, t) {
       const { H, W, cqmin } = s;
       // 四排由上到下：小字（快、往左）、超大強調色字（慢、往右）、反白小字帶（更快）、中字（往右）
       const rows = [
         {
-          px: 6.2 * cqmin,
+          px: 6.2 * cqmin * (s.sizeK ?? 1),
           h: 6.2 * cqmin * 1.15,
           sp: 2.0,
           weight: 500,
           color: s.fg,
           bg: undefined as string | undefined,
         },
-        { px: 27 * cqmin, h: 27 * cqmin * 1.05, sp: -0.9, weight: 900, color: s.hi, bg: undefined },
         {
-          px: 6.2 * cqmin,
+          px: 27 * cqmin * (s.sizeK ?? 1),
+          h: 27 * cqmin * 1.05,
+          sp: -0.9,
+          weight: 900,
+          color: s.hi,
+          bg: undefined,
+        },
+        {
+          px: 6.2 * cqmin * (s.sizeK ?? 1),
           h: 6.2 * cqmin * 1.15 + 2 * cqmin,
           sp: 2.6,
           weight: 700,
           color: s.paper,
           bg: s.fg,
         },
-        { px: 13 * cqmin, h: 13 * cqmin * 1.1, sp: -1.4, weight: 900, color: s.fg, bg: undefined },
+        {
+          px: 13 * cqmin * (s.sizeK ?? 1),
+          h: 13 * cqmin * 1.1,
+          sp: -1.4,
+          weight: 900,
+          color: s.fg,
+          bg: undefined,
+        },
       ];
       const gap = 1.6 * cqmin;
       let y = (H - (rows.reduce((a, r) => a + r.h, 0) + gap * 3)) / 2;
@@ -477,35 +524,39 @@ export const FX_FLOW: KineticDef[] = [
     poster: 1,
     area: 'wide',
     len: () => null,
-    // 停下來：七欄靜止；兩旁、外側各欄一個詞，中間大字（強調色）把整句直排放進去
-    rest(s) {
+    // 停下來：七欄；兩旁、外側各欄一個詞，中間大字（強調色）把整句直排放進去；照原本的方向（上下交錯）依序流進來、減速停住
+    rest(s, p = 1) {
       const { g, W, H, cqmin } = s;
-      const cfg: [string, number][] = [
-        ['far', 2],
-        ['far', 1],
-        ['side', 2],
-        ['mid', 0],
-        ['side', 1],
-        ['far', 0],
-        ['far', 2],
+      const cfg: [string, number, number][] = [
+        ['far', 2, 1],
+        ['far', 1, -1],
+        ['side', 2, 1],
+        ['mid', 0, -1],
+        ['side', 1, 1],
+        ['far', 0, -1],
+        ['far', 2, 1],
       ];
       const size = { far: 7, side: 13, mid: 30 } as const;
       const gap = 5 * cqmin;
-      const widths = cfg.map((c) => size[c[0] as keyof typeof size] * cqmin);
+      const widths = cfg.map((c) => size[c[0] as keyof typeof size] * cqmin * (s.sizeK ?? 1));
       const total = widths.reduce((a, b) => a + b, 0) + gap * (cfg.length - 1);
       let x = (W - total) / 2;
-      cfg.forEach(([kind, wi], i) => {
+      cfg.forEach(([kind, wi, dir], i) => {
         const w = widths[i]!;
         const chars = cs(kind === 'mid' ? s.words.join('') : pick(s.words, wi));
         const px = Math.min(w, (H * 0.86) / chars.length);
+        const off = dir * arrival(p, i, cfg.length, 0.5) * H;
         g.save();
+        g.beginPath();
+        g.rect(x, 0, w, H);
+        g.clip();
         g.globalAlpha *= kind === 'far' ? 0.28 : kind === 'side' ? 0.55 : 1;
         chars.forEach((ch, j) =>
           centerText(
             s,
             ch,
             x + w / 2,
-            H / 2 + (j - (chars.length - 1) / 2) * px,
+            H / 2 + (j - (chars.length - 1) / 2) * px + off,
             px,
             kind === 'mid' ? s.hi : s.fg,
           ),
@@ -514,6 +565,8 @@ export const FX_FLOW: KineticDef[] = [
         x += w + gap;
       });
     },
+    arrive: true,
+    hold: () => 3,
     draw(s, t) {
       const { g, W, H, cqmin } = s;
       // 七欄直排置中並排，做出景深：中間大字（強調色）、兩旁中等（55% 透明）、外側小字（28% 透明）
@@ -528,7 +581,7 @@ export const FX_FLOW: KineticDef[] = [
       ];
       const size = { far: 7, side: 13, mid: 30 } as const;
       const gap = 5 * cqmin;
-      const widths = cfg.map((c) => size[c[0] as keyof typeof size] * cqmin);
+      const widths = cfg.map((c) => size[c[0] as keyof typeof size] * cqmin * (s.sizeK ?? 1));
       const total = widths.reduce((a, b) => a + b, 0) + gap * (cfg.length - 1);
       let x = (W - total) / 2;
       cfg.forEach(([kind, sp, dir, wi], i) => {
@@ -558,26 +611,31 @@ export const FX_FLOW: KineticDef[] = [
     poster: 1,
     area: 'full',
     len: () => null,
-    // 停下來：兩條交叉封條靜止，每條上一整句（縮到放得進畫面）
-    rest(s) {
+    // 停下來：兩條交叉封條各一整句（強調色那條先、另一條接著），照原本的方向（一條由右、一條由左）流進來、減速停住
+    rest(s, p = 1) {
       const { g, W, H, cqmin } = s;
       const bw = W * 1.5;
       const bh = 11 * cqmin * 1.1 + 3 * cqmin;
       const text = s.words.join(' ');
       const px = fitLine(s, text, 11 * cqmin, W * 0.8);
       [
-        { rot: -10, bg: s.fg, fg: s.paper },
-        { rot: 12, bg: s.hi, fg: s.hifg },
+        { rot: -10, bg: s.fg, fg: s.paper, dir: -1, idx: 1 },
+        { rot: 12, bg: s.hi, fg: s.hifg, dir: 1, idx: 0 },
       ].forEach((b) => {
         g.save();
         g.translate(W / 2, H / 2);
         g.rotate((b.rot * Math.PI) / 180);
         g.fillStyle = b.bg;
         g.fillRect(-bw / 2, -bh / 2, bw, bh);
-        centerText(s, text, 0, 0, px, b.fg);
+        g.beginPath();
+        g.rect(-bw / 2, -bh / 2, bw, bh);
+        g.clip();
+        centerText(s, text, b.dir * arrival(p, b.idx, 2, 0.6) * W, 0, px, b.fg);
         g.restore();
       });
     },
+    arrive: true,
+    hold: () => 3,
     hit: [0, 0.2, 1, 0.6],
     draw(s, t) {
       const { W, H, cqmin } = s;
@@ -594,7 +652,7 @@ export const FX_FLOW: KineticDef[] = [
         color: s.paper,
         unit: pick(s.words, 1) + '・',
         dist: -t * 1.3,
-        px: 11 * cqmin,
+        px: 11 * cqmin * (s.sizeK ?? 1),
         min: 44,
       });
       band(s, {
@@ -607,7 +665,7 @@ export const FX_FLOW: KineticDef[] = [
         color: s.hifg,
         unit: pick(s.words, 0) + '・',
         dist: t * 1.7,
-        px: 11 * cqmin,
+        px: 11 * cqmin * (s.sizeK ?? 1),
         min: 44,
       });
     },

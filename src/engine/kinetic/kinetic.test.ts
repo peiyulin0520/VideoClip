@@ -400,7 +400,7 @@ describe('動態字卡：副標、停在最後畫面', () => {
     const emph = kineticById('emph')!; // 兩個詞一組、一組 2.8 秒
     expect(holdTime(emph, ['a', 'b', 'c', 'd'])).toBeCloseTo(2.8 + HOLD_F.emph! * 2.8, 6);
     expect(holdTime(kineticById('crawl')!, ['a'])).toBe(2); // 巨字橫移：整句流進來停在中間要 2 秒（arrive）
-    expect(holdTime(kineticById('ticker')!, ['a'])).toBe(kineticById('ticker')!.poster); // 其他一直在跑的：停在代表畫面
+    expect(holdTime(kineticById('ticker')!, ['a'])).toBe(3); // 多層跑馬燈：整句流進來停在中間要 3 秒（arrive）
     // 每一式（一輪有長度的）都有停點、在最後一輪裡面
     for (const f of KINETIC) {
       const w = f.words;
@@ -654,5 +654,74 @@ describe('Z37／Z38：暫停預覽畫的那一格、字的大小跟著〔大小�
     expect(at(1, 1.5).bandY).toBeGreaterThan(at(1, 1).bandY);
     expect(at(1, 0.6).bandY).toBeLessThan(at(1, 1).bandY);
     expect(px).toBeGreaterThan(0);
+  });
+});
+
+describe('流動的式子〔停在最後畫面〕：整句流進來停在中間（arrive）', () => {
+  const IDS = ['crawl', 'drift', 'slant', 'ticker', 'tape', 'led', 'depth', 'echo'];
+  it('8 式都是 arrive、有 hold；停點是流進來要的秒數', () => {
+    for (const id of IDS) {
+      const def = kineticById(id)!;
+      expect(def.arrive, id).toBe(true);
+      expect(typeof def.hold, id).toBe('function');
+    }
+    expect(kineticById('slant')!.hold!(['a', 'b'])).toBe(3);
+    expect(kineticById('led')!.hold!(['a', 'b'])).toBe(4); // 每行 2 秒
+  });
+  it('p＝0 字都還在畫面外（或完全沒亮）、p＝1 整句在畫面裡；字的大小從頭到尾一樣', () => {
+    for (const id of IDS) {
+      const def = kineticById(id)!;
+      const at = (p: number) => {
+        const { s, log } = stage(['環島', '出遊'], 360, 640);
+        def.rest!(s, p);
+        let cur = '';
+        const xs: { x: number; y: number; f: string }[] = [];
+        for (const l of log) {
+          if (l.startsWith('set font=')) cur = /(\d+(?:\.\d+)?)px/.exec(l)?.[1] ?? cur;
+          else if (l.startsWith('fillText(')) {
+            const [, x, y] = l.slice(9, -1).split(',');
+            xs.push({ x: parseFloat(x!), y: parseFloat(y!), f: cur });
+          }
+        }
+        return xs;
+      };
+      // 斜帶、封條的字是畫在旋轉過的座標裡：x＝沿著帶子離中間多遠（0＝停在中間）
+      const rotated = id === 'slant' || id === 'tape';
+      // 重複波浪不移動，是一列一列亮起來：p＝0 完全沒畫字（有畫就算在畫面裡）
+      const inside = (r: { x: number; y: number }) =>
+        id === 'echo' ? true : rotated ? Math.abs(r.x) < 180 : r.x > 0 && r.x < 360 && r.y > 0 && r.y < 640;
+      const a = at(0);
+      const c = at(1);
+      expect(a.filter(inside).length, `${id} p=0 不該有字在畫面裡`).toBe(0);
+      expect(c.filter(inside).length, `${id} p=1 整句在畫面裡`).toBeGreaterThan(0);
+      // 字大小：p＝0.5 時出現的每個字，字高都跟 p＝1 同一批（流進來的過程不變大變小）
+      const sizes = new Set(c.map((x) => x.f));
+      for (const r of at(0.5)) expect(sizes.has(r.f), `${id} 字高 ${r.f}`).toBe(true);
+    }
+  });
+});
+
+describe('〔大小〕連動（sizeK）：每一式的字都跟著變', () => {
+  it('65 式：sizeK 2 的最大字高比 sizeK 1 大、sizeK 0.5 比 1 小（卡片縮圖那一格）', () => {
+    const maxPx = (id: string, sizeK: number) => {
+      const def = kineticById(id)!;
+      const { s, log } = stage(def.words, 540, 960);
+      def.draw({ ...s, sizeK }, def.poster);
+      let m = 0;
+      for (const l of log) {
+        const f = /^set font=.*?(\d+(?:\.\d+)?)px/.exec(l)?.[1];
+        if (f) m = Math.max(m, Number(f));
+      }
+      return m;
+    };
+    const bad: string[] = [];
+    for (const def of KINETIC) {
+      if (def.id === 'path') continue; // 緞帶：大小在 draw 裡量（先用 15 量字寬），另外有測試
+      const a = maxPx(def.id, 1);
+      const b = maxPx(def.id, 2);
+      const c = maxPx(def.id, 0.5);
+      if (!(b > a && c < a)) bad.push(`${def.id}: 0.5→${c} 1→${a} 2→${b}`);
+    }
+    expect(bad).toEqual([]);
   });
 });
