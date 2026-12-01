@@ -8,7 +8,7 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：feedback-18 的 Z32–Z36 已做完、在分支、還沒進 PR；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z32–Z36；轉場如果還跳，把效能框（含「B：」那行）截圖給 Opus
+- **下一步**：Z37（巨字橫移＋其他 7 式整句流進來停在中間）、〔大小〕補全 65 式、Z38 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z37／Z38
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -89,6 +89,31 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-01 Z37 其他 7 式整句流進來＋〔大小〕補全（claude/zen-tesla-v3brj5）
+  - 做了什麼：多層跑馬燈、膠帶、斜帶、點陣看板、直排對流、遠近直書、重複波浪〔停在最後畫面〕改成整句照原方向依序流進來、減速停住（arrive／rest(s,p)／arrival）；65 式的字都跟著〔大小〕（sizeK）
+  - 動了哪些檔：src/engine/kinetic/{core}.ts、kinetic/fx/{flow,swap,in,mv,sp}.ts、kinetic.test.ts、e2e/z37-arrive.spec.ts、docs
+  - 驗證：✅ 單元測試 1277 個、lint、build、e2e 31 個；對照圖 docs/screenshots/feedback-18/z37-arrive-sheet.png（自編的字）  🟡 只在 Chromium  🔴 iPhone 真機還沒看
+  - 使用者的決定/回饋：選 A（其他 7 式照同樣方式做，再把〔大小〕補到所有特效）
+- 2026-12-01 Z37 巨字橫移再調整（claude/zen-tesla-v3brj5）
+  - 做了什麼：大字＋固定間距（4cqmin）＋副標色帶一組置中（〔大小〕變時副標跟著上下移）；兩行以上照閱讀順序入場（上排停好下排才進來，hold＝2 秒×行數）
+  - 動了哪些檔：src/engine/kinetic/fx/flow.ts、kinetic.test.ts、e2e/z37-crawl.spec.ts、docs
+  - 驗證：✅ 單元測試 1274 個、lint、build、e2e 17 個；對照圖 docs/screenshots/feedback-18/z37-crawl-arrive.png（自編的字）  🟡 只在 Chromium  🔴 iPhone 真機還沒看
+  - 使用者的決定/回饋：「大標副標間距固定，副標隨大標上移下移」；兩行字照閱讀順序、上排走完下排才入場
+- 2026-12-01 規劃 Z37 巨字橫移再調整（claude/zen-tesla-v3brj5）
+  - 做了什麼：使用者看了對照圖：〔大小〕1.5 倍時大字碰到副標色帶；問兩行字是同時還是照順序 → 規劃大字＋固定間距＋色帶整組置中、兩行照順序流進來
+  - 動了哪些檔：docs/plans/2026-11-27-feedback-18.md、docs/PROGRESS.md
+  - 驗證：🔴 只有規劃
+  - 使用者的決定/回饋：「一開始就固定好副標跟大標之間的間距，大標放大縮小，副標隨之上移或下移」；兩行字選 A，補充「上排走完才會下排入場」
+- 2026-12-01 Z38 暫停預覽＋〔大小〕連動＋Z37 巨字橫移（claude/zen-tesla-v3brj5）
+  - 做了什麼：暫停時預覽畫 `finalTime` 那一格（hold＝停點、loop＝最長詞完整出現、流動＝poster），按播放才跑；細調面板可切〔當下這一格〕；字的大小跟文字〔大小〕（sizeK，sizeOn 才開）；巨字橫移〔停在最後畫面〕改成一份整句從右流進來、減速停在中間，字一樣大（arrive／rest(s,p)）
+  - 動了哪些檔：src/engine/{scene,player}.ts、src/engine/kinetic/{core,render,hold}.ts、kinetic/fx/flow.ts、src/app/editor/{TextPanel}.tsx、src/app/editor/tabs/EffectTab.tsx、src/store/actions.ts、src/model/types.ts、src/engine/debug.ts、e2e/{helpers,z37-crawl,z38-pause}.spec.ts、docs
+  - 驗證：✅ 單元測試 1274 個、lint、build、e2e 31 個（z37／z38／z36／z35／z34／feedback14／kinetic-hold／k0／k05／z22／z23／z28）；對照圖 docs/screenshots/feedback-18/z37-crawl-arrive.png（自編的字）  🟡 只在 Chromium  🔴 iPhone 真機還沒看
+  - 使用者的決定/回饋：選 A（先做 Z38＋巨字橫移，截圖確認再做其他 7 式）
+- 2026-11-27 規劃 Z37（流動式整句流完再聚成整句）（claude/zen-tesla-v3brj5）
+  - 做了什麼：看 15:10 錄影：巨字橫移在寬扁的框裡只流了兩個字就收尾、淡成一行小字。原因：流動式的停點用縮圖那一格（1.5 秒），Z36 拿它算速度 → 夾到 0.25 倍；收尾是交叉淡化成另一張縮小的圖
+  - 動了哪些檔：docs/plans/2026-11-27-feedback-18.md、docs/PROGRESS.md
+  - 驗證：🔴 只有規劃
+  - 使用者的決定/回饋：「還沒播放時先用全部字出現讓我知道會長怎樣，要播放時再使用特效」（Z38）；重複播放時不要畫所有字（有的式子一次一個字，會判斷錯大小位置）→ 畫最長的詞完整出現那一格；「整字放得進框大小也要能隨著字本身大小調整」（Z37 加：字高＝放得下的大小 ×〔大小〕÷96，其他 57 式也跟著〔大小〕）；建議「一開始先量完整字句的大小，直接用那個大小，只是播的時候要有特效的效果」（Z37 已照這個改寫）；「特效沒有播完所有字詞」「結束後還是會變小，呈現比較小的一般字，不是特效效果下的所有字一起出現的感覺」
 - 2026-11-27 feedback-18 Z32–Z36 實作（claude/zen-tesla-v3brj5）
   - 做了什麼：Z33 顯示範圍可往外拉（每邊 min(3÷縮放,4)、面積 6）；Z34 動態字卡吃字距行距（代理 context 設 font 時帶 letterSpacing、Stage.lineK）；Z36 〔停在最後畫面〕時速度由字卡長度算（fit）、細調面板速度滑桿改字卡長度；Z35 流動 8 式停在特效自己的樣子（rest：減速淡出＋各式靜止整句）；Z32 轉場：起跑延遲記在手機、換手門檻 0.1、處理超前、A 轉場中不硬跳、B 接縫狀態每次播放都記
   - 動了哪些檔：src/app/editor/{KineticAreaEdit,TextPanel}.tsx、src/app/editor/tabs/EffectTab.tsx、src/engine/{handover,player}.ts、src/engine/kinetic/{core,render,speed,hold}.ts、kinetic/fx/{flow,swap,in,sp}.ts、src/store/actions.ts、src/model/types.ts、e2e/{k05,z34-spacing,z35-rest,z36-fit,feedback14,z25-handover}.spec.ts、docs

@@ -119,8 +119,17 @@ export function TextPanel({
             min={24}
             max={240}
             step={1}
-            onChange={(v) => edit((c) => void (c.runs[0]!.size = v), 'size')}
+            onChange={(v) => {
+              // 動態字卡：〔大小〕動過才開始讓特效的字跟著變（舊專案打開時字不會突然變）
+              if (item.kinetic && !item.kinetic.sizeOn) patchKinetic(id, { sizeOn: true });
+              edit((c) => void (c.runs[0]!.size = v), 'size');
+            }}
           />
+          {item.kinetic && (
+            <p className="hint" data-testid="kn-size-hint">
+              字比顯示範圍大時，超出的部分會被切掉；可以用特效分頁的〔調整顯示範圍〕把框拉大。
+            </p>
+          )}
           <ColorPicker
             value={run.color}
             label="文字顏色"

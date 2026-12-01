@@ -434,6 +434,8 @@ export type TextItem = ItemBase & {
     end?: 'loop' | 'hold';
     /** hold 時速度由字卡的長度算（字卡多長，特效就在那段時間內播完，見 engine/kinetic/speed.ts）；沒有＝照 speed（舊專案） */
     fit?: boolean;
+    /** 字的大小跟著文字〔版面〕〔大小〕（÷ 96）；沒有＝舊專案，照舊不跟（使用者動過〔大小〕才會有） */
+    sizeOn?: boolean;
   };
 };
 

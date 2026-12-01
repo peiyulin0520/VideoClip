@@ -2,9 +2,20 @@
 import { cssFamily, requestFont } from '../../fonts/fontStore';
 import type { TextItem } from '../../model/types';
 import { canvasFamily } from '../textRender';
-import { drawWord, fadeEdges, fit, inkOn, seg, splitWords, wlen, type KineticDef, type Stage } from './core';
+import {
+  clamp,
+  drawWord,
+  fadeEdges,
+  fit,
+  inkOn,
+  seg,
+  splitWords,
+  wlen,
+  type KineticDef,
+  type Stage,
+} from './core';
 import { kineticContent, kineticFrame } from './hit';
-import { holdTime } from './hold';
+import { finalTime, holdTime } from './hold';
 import { kineticSpeed } from './speed';
 import { kineticById, resolveBg, schemeOf } from './index';
 
@@ -46,7 +57,14 @@ export function textLines(item: TextItem): string[] {
 }
 
 /** t＝字卡自己的時間（開始後幾秒）；W、H＝合成畫布（畫面）大小。回傳 null＝這個 id 還沒改寫好（不畫） */
-export function renderKinetic(item: TextItem, t: number, W: number, H: number): KineticRender | null {
+export function renderKinetic(
+  item: TextItem,
+  t: number,
+  W: number,
+  H: number,
+  /** 暫停時的預覽：畫「播放時真的會看到的樣子」那一格（見 hold.ts finalTime），不照時間畫 */
+  final = false,
+): KineticRender | null {
   const k = item.kinetic;
   const def = k ? kineticById(k.id) : undefined;
   if (!k || !def) return null;
@@ -60,9 +78,12 @@ export function renderKinetic(item: TextItem, t: number, W: number, H: number): 
   if (k.end === 'hold') {
     tt = Math.min(tt, holdTime(def, words));
   }
+  if (final) tt = finalTime(def, words, k.end);
   // 快到停點：一直在動的式子慢慢靜下來（停點前 0.5 秒起）
   const settle =
     k.end === 'hold' ? seg(tt, holdTime(def, words) - (def.settleLen ?? 0.5), holdTime(def, words)) : 0;
+  // 字的大小倍數：字卡〔版面〕的〔大小〕÷ 96（舊專案沒動過〔大小〕＝1，字不會突然變）
+  const sizeK = k.sizeOn ? (run?.size ?? DEFAULT_RUN_SIZE) / DEFAULT_RUN_SIZE : 1;
   // smooth 式子（彎道）用真正的時間畫、不量化成步：每格移動量才跟著實際經過的時間走（量化成 1/60 秒會一格大一格小）
   const rate = STEP;
   const step = def.smooth ? Math.round(tt * 1000) : Math.floor(tt * rate + 1e-6);
@@ -92,6 +113,9 @@ export function renderKinetic(item: TextItem, t: number, W: number, H: number): 
     fade,
     fadeW,
     cssFamily(fontId) ? 1 : 0,
+    sizeK,
+    k.end ?? '',
+    final ? 1 : 0,
   ].join('~');
 
   const ck = `${item.id}|${fr.w}x${fr.h}`;
@@ -119,6 +143,8 @@ export function renderKinetic(item: TextItem, t: number, W: number, H: number): 
       lines,
       wrap,
       letterEm: run?.letterSpacing,
+      sizeK,
+      hold: k.end === 'hold',
       lineK: (run?.lineHeight ?? DEFAULT_LINE_H) / DEFAULT_LINE_H,
     },
     def.smooth ? tt : step / rate,
@@ -130,6 +156,9 @@ export function renderKinetic(item: TextItem, t: number, W: number, H: number): 
 
 /** 字卡預設行距（`defaults.ts`）：動態字卡的「行距倍數」以它為 1 */
 export const DEFAULT_LINE_H = 1.25;
+
+/** 字卡預設大小（`defaults.ts`）：〔大小〕÷ 它＝動態字卡字的大小倍數 */
+export const DEFAULT_RUN_SIZE = 96;
 
 /** 這個瀏覽器的 canvas 支援 letterSpacing（Safari 17.4 以前沒有） */
 export const canvasSpacing = (): boolean =>
@@ -192,7 +221,10 @@ function drawRest(s: Stage, alpha: number) {
 export function paintKinetic(
   canvas: HTMLCanvasElement,
   def: KineticDef,
-  p: Pick<Stage, 'words' | 'fg' | 'paper' | 'hi' | 'hifg' | 'bg' | 'family' | 'letterEm' | 'lineK'> & {
+  p: Pick<
+    Stage,
+    'words' | 'fg' | 'paper' | 'hi' | 'hifg' | 'bg' | 'family' | 'letterEm' | 'lineK' | 'sizeK' | 'hold'
+  > & {
     sub?: string;
     settle?: number;
     lines?: string[];
@@ -222,7 +254,12 @@ export function paintKinetic(
     ...p,
   });
   const rest = p.settle ?? 0;
-  if (rest > 0 && def.calm !== false && def.len(p.words) === null) {
+  if (p.hold && def.arrive && def.rest) {
+    // 〔停在最後畫面〕：整個特效就是「一份整句字照原方向流進來、減速停在中間」，字的大小從頭到尾一樣
+    g.save();
+    def.rest(stage(g), clamp(t / Math.max(holdTime(def, p.words), 0.01)));
+    g.restore();
+  } else if (rest > 0 && def.calm !== false && def.len(p.words) === null) {
     // 一直流動的式子停在最後畫面：流動的內容淡掉、整句完整的字淡入（靜止）
     const sc = scratchOf(canvas);
     const sg = sc.getContext('2d')!;

@@ -1444,6 +1444,7 @@ export function patchKinetic(
     sub?: string | undefined;
     end?: 'loop' | 'hold' | undefined;
     fit?: boolean | undefined;
+    sizeOn?: boolean | undefined;
   },
 ): void {
   editItem(

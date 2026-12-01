@@ -68,3 +68,22 @@ export function holdTime(def: KineticDef, words: string[]): number {
   if (total === null || last === null) return def.poster;
   return Math.max(0, total - last) + (HOLD_F[def.id] ?? 0.5) * last;
 }
+
+/**
+ * 暫停時預覽上畫的那一格（字卡自己的時間 × 速度之後）——讓使用者看到「播放時真的會看到的樣子」來決定放哪、多大：
+ * 〔停在最後畫面〕＝最後停住的那一格；〔重複播放〕＝最長的那個詞完整出現的那一刻（有些式子一次只出現一個詞，
+ * 全部一起畫會跟播放時的大小、位置不一樣）；一直流動、沒有一輪的式子＝卡片縮圖那一格（poster）。
+ */
+export function finalTime(def: KineticDef, words: string[], end: 'loop' | 'hold' | undefined): number {
+  if (end === 'hold') return holdTime(def, words);
+  const total = def.len(words);
+  if (total === null) return def.poster;
+  let j = 0;
+  words.forEach((w, i) => {
+    if (Array.from(w).length > Array.from(words[j]!).length) j = i;
+  });
+  const before = j > 0 ? (def.len(words.slice(0, j)) ?? 0) : 0;
+  const lenJ = def.len([words[j]!]) ?? 0;
+  // 有自己的停點算法的式子（逐字重擊…）用它算最長那個詞的「完整出現」那一刻
+  return before + (def.hold ? def.hold([words[j]!]) : (HOLD_F[def.id] ?? 0.5) * lenJ);
+}

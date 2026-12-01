@@ -205,7 +205,8 @@ export const FX_SWAP: KineticDef[] = [
       const P = s.words.map(cs);
       const maxw = Math.max(...s.words.map(wlen));
       // 字大小照最長的句子縮到放得下，但不小於 8cqmin；還是放不下就換行（不再縮到看不清）
-      const px = Math.max(Math.min(24 * cqmin, (84 / (Math.max(maxw, 3) + 0.6)) * cqw), 8 * cqmin);
+      const px =
+        Math.max(Math.min(24 * cqmin, (84 / (Math.max(maxw, 3) + 0.6)) * cqw), 8 * cqmin) * (s.sizeK ?? 1);
       const T = P.map((p) => p.length / 7 + 1.1 + p.length / 18 + 0.35);
       const total = T.reduce((a, b) => a + b, 0);
       let tt = t % total;
@@ -464,22 +465,29 @@ export const FX_SWAP: KineticDef[] = [
           sub,
           s.words.join('　') + '　　',
           Math.round((t * 1.25) / step) * step,
-          46 * cqmin,
+          46 * cqmin * (s.sizeK ?? 1),
           { x: 0, y: 0, w: W, h: H },
           { min: 12, color: s.hi, weight: 900 },
         ),
       );
     },
-    // 停下來：點陣字靜止，整句（縮到放得進畫面）置中
-    rest(s) {
+    // 停下來：點陣字整句（一個詞一行、同樣大），照閱讀順序一行一行從右邊跳進來、減速停住
+    rest(s, p = 1) {
       const { W, H, cqmin } = s;
+      const pitch = 2.7 * cqmin;
       ledBoard(s, (sub) => {
         const { rows, px, step } = stackWords(sub, 46 * cqmin, W * 0.92, H * 0.8);
-        rows.forEach((w, i) =>
-          centerText(sub, w, W / 2, H / 2 + (i - (rows.length - 1) / 2) * px * step, px, s.hi),
-        );
+        const n = rows.length;
+        rows.forEach((w, i) => {
+          const left = Math.pow(1 - clamp(p * n - i), 3);
+          // 點陣一格一格跳：位移對齊燈點的間距
+          const off = Math.round((left * W) / pitch) * pitch;
+          centerText(sub, w, W / 2 + off, H / 2 + (i - (n - 1) / 2) * px * step, px, s.hi);
+        });
       });
     },
+    arrive: true,
+    hold: (words) => 2 * Math.min(Math.max(words.length, 1), 4),
   },
   {
     id: 'split',

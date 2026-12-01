@@ -232,6 +232,7 @@ function KineticSettings({ item, def, words }: { item: TextItem; def: KineticDef
   const fade = k.fade ?? def.fade ?? 'none';
   const bg = resolveBg(k.bg);
   const player = useUI((s) => s.player);
+  const [pauseMode, setPauseMode] = useState<'final' | 'now'>(player?.kineticPause ?? 'final');
   // 設定視窗開著、而且有選邊緣淡出：預覽上標出淡出的範圍
   const showGuide = fade !== 'none';
   useEffect(() => {
@@ -370,6 +371,32 @@ function KineticSettings({ item, def, words }: { item: TextItem; def: KineticDef
       )}
       <div className="zone-soft" data-testid="kn-speed">
         <div className="zone-title">速度與播放</div>
+        <div className="slider-label">暫停時預覽顯示</div>
+        <div className="chips" role="radiogroup" aria-label="暫停時預覽顯示">
+          {(
+            [
+              ['final', '播放時的樣子'],
+              ['now', '當下這一格'],
+            ] as const
+          ).map(([id, name]) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={pauseMode === id}
+              data-testid={`kn-pause-${id}`}
+              className={`chip${pauseMode === id ? ' active' : ''}`}
+              onClick={() => {
+                player?.setKineticPause(id);
+                setPauseMode(id);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          暫停時看到的是播放時真的會看到的那一格（停在最後畫面＝最後停住的樣子），方便決定放哪、多大；按播放才有動畫。
+        </p>
         {hold && (
           <div data-testid="kn-fit">
             <Slider

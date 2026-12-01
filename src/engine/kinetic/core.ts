@@ -34,6 +34,10 @@ export type Stage = {
   letterEm?: number;
   /** 行距倍數（字卡〔版面〕的〔行距〕÷ 預設 1.25；預設＝1）：多行的式子行與行的距離乘上它 */
   lineK?: number;
+  /** 字的大小倍數（字卡〔版面〕的〔大小〕÷ 96；舊專案沒動過〔大小〕＝1）：fit()／fitN()／fitLine()／stackWords() 的結果乘上它 */
+  sizeK?: number;
+  /** 〔停在最後畫面〕：true 時用 def.rest(s, p) 畫「整句流進來停在中間」（p＝0→1 的進度），不是流動內容淡出、停止畫面淡入 */
+  hold?: boolean;
   /** 使用者在文字內容按 Enter 換的行（每行的字，已去掉空白、逗號、頓號）；重擊排字照它換行。沒給＝沒有手動換行 */
   lines?: string[];
   /** 重擊排字沒有手動換行時：'auto' 超過 8 個字自動換行；沒有＝全部排成一行（字太多就縮小） */
@@ -88,7 +92,12 @@ export type KineticDef = {
    * 一直流動的式子〔停在最後畫面〕時「特效自己的停止畫面」：同樣的字型粗細、顏色、裝飾、版面，只是靜止、整句字都看得到
    * （放不下就縮小）。流動內容減速（時間慢慢停住）並淡出，這個畫面淡入。沒給＝淡入通用的整句字（drawRest）。
    */
-  rest?: (s: Stage) => void;
+  rest?: (s: Stage, p?: number) => void;
+  /**
+   * 〔停在最後畫面〕時從頭到尾用 rest(s, p) 畫：一份整句字照這一式原本的方向流進來、減速停在中間，字的大小從頭到尾一樣
+   * （＝整句放得下的大小 ×〔大小〕÷ 96）。〔重複播放〕照舊用 draw。停點＝hold()（流進來要的秒數）。
+   */
+  arrive?: boolean;
   /** 一直在移動的式子：用真正的時間畫、不量化成步（預覽播放時每格都重畫，每格移動量才平順）；其他式子播放時 30 步 */
   smooth?: true;
   draw: (s: Stage, t: number) => void;
@@ -124,11 +133,11 @@ export const rnd = (a: number, b: number, c: number) => {
 export const pick = <T>(W: T[], i: number): T => W[((i % W.length) + W.length) % W.length]!;
 /** 原版 fit()：字大小（px）＝ min(max cqmin, w÷詞寬 cqw) */
 export const fit = (s: Stage, word: string, max: number, w: number) =>
-  Math.min(max * s.cqmin, (w / Math.max(wlen(word), 1)) * s.cqw);
+  Math.min(max * s.cqmin, (w / Math.max(wlen(word), 1)) * s.cqw) * (s.sizeK ?? 1);
 
 /** 原版 fitN()：字大小（px）＝ min(max cqmin, w÷n cqw)；n 是「有幾個字寬」 */
 export const fitN = (s: Stage, n: number, max: number, w: number) =>
-  Math.min(max * s.cqmin, (w / Math.max(n, 1)) * s.cqw);
+  Math.min(max * s.cqmin, (w / Math.max(n, 1)) * s.cqw) * (s.sizeK ?? 1);
 
 /** 把字卡的文字拆成詞：空白、逗號、頓號、換行分開，最多 8 個詞、每個詞最多 14 個字（跟原版一樣） */
 export function splitWords(text: string): string[] {
@@ -140,11 +149,21 @@ export function splitWords(text: string): string[] {
 }
 
 // ---------- 畫字 ----------
+/**
+ * 〔停在最後畫面〕整句字「流進來」的進度：第 i 個（共 n 個）元素「還剩多少路沒走」（1→0，三次方減速停住）。
+ * 元素依序出發（i 越大越晚），每個元素佔整段進度的 span；n＝1 就是整段。
+ */
+export function arrival(p: number, i: number, n: number, span = 0.5): number {
+  const start = n > 1 ? (i * (1 - span)) / (n - 1) : 0;
+  const q = clamp((p - start) / (n > 1 ? span : 1));
+  return Math.pow(1 - q, 3);
+}
+
 /** 整句字排一行，放得進 maxW 的字高（px，最大 maxPx） */
 export function fitLine(s: Stage, text: string, maxPx: number, maxW: number, weight = 900): number {
   s.g.font = fontOf(s, 100, weight);
   const w = s.g.measureText(text).width;
-  return Math.max(Math.min(maxPx, (100 * maxW) / Math.max(w, 1)), 1);
+  return Math.max(Math.min(maxPx, (100 * maxW) / Math.max(w, 1)) * (s.sizeK ?? 1), 1);
 }
 
 /**
@@ -155,7 +174,10 @@ export function stackWords(s: Stage, maxPx: number, maxW: number, maxH: number, 
   const rows = s.words.slice(0, 4);
   const widest = rows.reduce((a, w) => (wlen(w) > wlen(a) ? w : a), rows[0] ?? '');
   const step = 1.12 * (s.lineK ?? 1); // 行距：字卡〔版面〕的〔行距〕
-  const px = Math.min(fitLine(s, widest, maxPx, maxW, weight), maxH / (rows.length * step));
+  const px = Math.min(
+    fitLine(s, widest, maxPx, maxW, weight),
+    (maxH * (s.sizeK ?? 1)) / (rows.length * step),
+  );
   return { rows, px, step };
 }
 

@@ -168,7 +168,7 @@ export function buildScene(
   canvasW: number,
   canvasH: number,
   provide: SourceProvider,
-  opts: { guardCells?: boolean } = {},
+  opts: { guardCells?: boolean; kineticFinal?: boolean } = {},
 ): SceneLayer[] {
   // 有定格（關鍵影格）的物件換成「這個時間」的位置、大小、色調；預覽、單格輸出、整支匯出都走這裡所以一致
   const project = timeResolved(projectIn, t);
@@ -332,7 +332,7 @@ export function buildScene(
         project,
         ctx,
         provide,
-        { t, visible },
+        { t, visible, kineticFinal: opts.kineticFinal },
       );
       if (layer) {
         layer.box = { ...layer.box, cx: layer.box.cx + off.x * canvasW, cy: layer.box.cy + off.y * canvasH };
@@ -684,7 +684,7 @@ function toLayer(
   project: Project,
   ctx: GeoCtx,
   provide: SourceProvider,
-  extra: { t?: number; visible?: number } = {},
+  extra: { t?: number; visible?: number; kineticFinal?: boolean } = {},
 ): SceneLayer | null {
   if (item.type === 'audio') return null;
   const box = itemBox(item, ctx);
@@ -707,6 +707,7 @@ function toLayer(
         extra.t !== undefined ? extra.t - item.start : (kineticById(item.kinetic.id)?.poster ?? 0),
         ctx.canvasW,
         ctx.canvasH,
+        extra.kineticFinal && extra.t !== undefined,
       );
       if (kr)
         return {
