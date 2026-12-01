@@ -110,6 +110,8 @@ export class Player {
   private videoInfo = '';
   /** 這一刻正在轉場的片段 id（A、B）：對時規則放寬、統計轉場掉格 */
   private transIds = new Set<string>();
+  /** 剛結束轉場的前一段（上一格是轉場的 A、這一格不是）：合成器一定要刪掉它的圖層 */
+  private endedA: ReadonlySet<string> = new Set();
   /** 每個影片物件最後一次套用的聲音倍數（測試、效能框用） */
   private gains = new Map<string, number>();
   private trans = { frames: 0, drops: 0, hardSeeks: 0, lastAt: 0, lastSeek: '' };
@@ -834,6 +836,10 @@ export class Player {
         this.deps.onSlow?.(); // 兩支大檔同時解碼：建議流暢預覽（預覽檔做好之後會更順）
       }
     }
+    // 剛結束轉場的前一段 A：合成器不管準備好沒有都把它的圖層刪掉（不然會留在畫面上，看起來跳回前一段）
+    const ended = new Set<string>();
+    for (const [id, r] of this.transRole) if (r === 'a' && !ids.has(id)) ended.add(id);
+    this.endedA = ended;
     this.transIds = ids;
     this.transRole = roles;
   }
@@ -1011,7 +1017,7 @@ export class Player {
     this.syncMusic(p, t);
     if (this.playing) this.audio.keepAlive();
     const t1 = performance.now();
-    this.settledNow = comp.render(scene, { skipIfIdle: this.playing });
+    this.settledNow = comp.render(scene, { skipIfIdle: this.playing, drop: this.endedA });
     const t2 = performance.now();
     this.seg = { build: t1 - t0, comp: t2 - t1, upload: comp.takeUploadMs(), ...comp.seg };
   }

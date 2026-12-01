@@ -14,6 +14,7 @@ import type { Adjust, BlendMode, Crop, Outline } from '../model/types';
 import { isNeutral } from './grade';
 import { GradeFilter } from './gradeFilter';
 import type { Box } from './geometry';
+import { staleKeep } from './staleLayers';
 import { uiScale } from './textRender';
 import { freshUploadState, shouldUpload, type UploadState } from './videoUpload';
 
@@ -78,6 +79,11 @@ export type SceneLayer = {
   /** 色調（亮度、飽和度、色溫、色調）；沒有或全是 0＝不加濾鏡 */
   adjust?: Partial<Adjust>;
 };
+
+/** 這個圖層已經有貼圖可以顯示（文字畫過、影片上傳過、預解圖用過）：沒準備好時照上一格畫 */
+function hasPicture(o: Obj): boolean {
+  return !!o.texture && (o.hasFrame || o.videoEl !== null || o.lastBm !== null);
+}
 
 type Obj = {
   /** 最外層（沒有位移旋轉）：轉場的裁切遮罩用畫布座標，掛在這一層 */
@@ -190,33 +196,46 @@ export class Compositor {
    * skipIfIdle：播放中螢幕 60 格、影片只有 30 格——這一格如果所有圖層的樣子跟上一格一模一樣、也沒有新的影片畫面，
    * 就不重畫（畫布留著上一格，preserveDrawingBuffer）。預設（匯出、單格輸出）每次都畫。
    */
-  render(layers: SceneLayer[], opts?: { skipIfIdle?: boolean }): boolean {
+  render(layers: SceneLayer[], opts?: { skipIfIdle?: boolean; drop?: ReadonlySet<string> }): boolean {
     this.uploadedNow = false;
     const stage = this.world;
     const seen = new Set<string>();
     let allReady = true;
     const s0 = performance.now();
 
-    layers.forEach((layer, index) => {
+    const info: { id: string; ready: boolean; hasPicture: boolean }[] = [];
+    const objs: Obj[] = [];
+    layers.forEach((layer) => {
       seen.add(layer.id);
       if (!layer.ready) allReady = false;
       const o = this.ensure(layer);
       this.update(o, layer);
-      if (stage.children[index] !== o.holder)
-        stage.addChildAt(o.holder, Math.min(index, stage.children.length));
+      objs.push(o);
+      info.push({ id: layer.id, ready: layer.ready, hasPicture: hasPicture(o) });
     });
 
-    // 還沒準備好的新圖層出現時，先留著舊圖層（例如換片時的上一個片段），避免閃黑
+    // 沒出現在這一格的舊圖層：要留的放在最下面（不蓋住別人），不要留的刪掉（見 staleLayers.ts）
+    const stale = [...this.objs.keys()].filter((id) => !seen.has(id));
+    const { keep, destroy } = staleKeep({ stale, layers: info, drop: opts?.drop });
     let destroyedAny = false;
-    if (allReady) {
-      for (const [id, o] of this.objs) {
-        if (!seen.has(id)) {
-          this.destroyObj(o);
-          this.objs.delete(id);
-          destroyedAny = true;
-        }
-      }
+    for (const id of destroy) {
+      const o = this.objs.get(id);
+      if (!o) continue;
+      this.destroyObj(o);
+      this.objs.delete(id);
+      destroyedAny = true;
     }
+    let at = 0;
+    for (const id of keep) {
+      const o = this.objs.get(id);
+      if (o && stage.children[at] !== o.holder)
+        stage.addChildAt(o.holder, Math.min(at, stage.children.length));
+      at++;
+    }
+    objs.forEach((o, index) => {
+      if (stage.children[at + index] !== o.holder)
+        stage.addChildAt(o.holder, Math.min(at + index, stage.children.length));
+    });
     const s1 = performance.now();
     // 圖層的樣子（位置、大小、透明度、遮罩、文字內容…；不含來源本身）加上有沒有新的影片畫面
     const sig = layers

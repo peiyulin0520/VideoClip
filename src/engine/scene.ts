@@ -7,9 +7,9 @@ import { renderText, measureTextItem, uiScale } from './textRender';
 import { applyTextFx, typingCount } from './textFx';
 import { kineticById } from './kinetic';
 import { renderKinetic } from './kinetic/render';
-import { gapFillColor, ownsGapFill } from './cellGap';
+import { cellItems, gapFillColor, ownsGapFill } from './cellGap';
 import { visibleLayers } from './timeline';
-import { frameOfGroup, isFrameItem } from './layoutTracks';
+import { frameOfGroup, isFrameItem, rowsOfCell } from './layoutTracks';
 import { composeWith, motionOffset } from './groupTransform';
 import { cellRect, cellTransform } from './layouts';
 import { maskCanvasFor } from './maskBitmap';
@@ -242,15 +242,28 @@ export function buildScene(
       if (gtf) applyGroupLook(fillLayer, gtf.look, canvasW, canvasH);
       emit(group, fillLayer, true);
     };
-    const maskedCell = (it: Item | null | undefined) =>
-      track.groupRole === 'cell' &&
-      !!frame &&
-      !!it &&
-      it.type !== 'text' &&
-      it.type !== 'audio' &&
-      !!it.cell &&
-      ((it.mask && it.mask.length >= 3) || !!it.maskBitmap) &&
-      frame.item.gapMode !== 'none';
+    // 格子有素材在畫時，底下一律墊格子的底色層（素材移開、縮小、旋轉、半透明都不透出下面）：
+    // 空檔〔透明〕不墊；舊版型（沒有 gapMode）要有 fill 才墊；被裁成形狀的素材照舊一定墊（裁掉的地方要有底）
+    // 同一格有好幾列：只有「最下面那列有素材在播的」墊，不然上面那列的底色會蓋住下面那列
+    const maskedCell = (it: Item | null | undefined) => {
+      if (
+        track.groupRole !== 'cell' ||
+        !frame ||
+        !it ||
+        it.type === 'text' ||
+        it.type === 'audio' ||
+        !it.cell ||
+        frame.item.gapMode === 'none'
+      )
+        return false;
+      if ((it.mask && it.mask.length >= 3) || !!it.maskBitmap) return true;
+      const mode = frame.item.gapMode;
+      if (!(mode === 'fill' || mode === 'hold' || !!track.fill)) return false;
+      const rows = rowsOfCell(project.tracks, track);
+      if (rows.length <= 1) return true;
+      const live = rows.find((r) => cellItems(r).some((x) => t >= x.start && t < x.start + x.duration));
+      return !live || live === track;
+    };
     const cellFillColor = () => track.fill ?? frame!.item.frameStyle?.color ?? '#000000';
     const at = canTransition(track) ? activeTransition(track.items, t) : null;
     if (at) {
