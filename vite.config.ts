@@ -40,7 +40,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // 自己在 main.tsx 註冊：開網頁、回到前景時都檢查新版，新版接手後自動重新整理（不然 iPhone 會一直開到快取的舊版）
       injectRegister: false,
-      includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.png'],
+      includeAssets: [
+        'icons/apple-touch-icon.png',
+        'icons/apple-touch-icon-mono.png',
+        'icons/apple-touch-icon-fresh.png',
+        'icons/apple-touch-icon-warm.png',
+        'icons/favicon.png',
+      ],
       manifest: {
         name: 'VideoClip 剪輯',
         short_name: 'VideoClip',

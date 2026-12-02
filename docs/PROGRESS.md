@@ -89,6 +89,11 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-02 Z44 桌面圖示跟著主題變色（claude/zen-tesla-v3brj5）
+  - 做了什麼：`make-icons.py` 多畫黑白／清新／溫暖三張 180×180 圖示；`applyTheme` 換主題時換掉 `apple-touch-icon` 的 href，`index.html` 開頭的 script 也先換；設定頁〔介面主題〕下面（只有 iPhone／iPad）多一句重新加入主畫面的提示；`vite.config.ts` 的 includeAssets 加新圖
+  - 動了哪些檔：scripts/make-icons.py、public/icons/、src/ui/theme.ts（＋theme.test.ts）、src/app/pages/Settings.tsx、index.html、vite.config.ts、e2e/z44-theme-icon.spec.ts、docs/screenshots/theme-icons.png（自畫圖示）
+  - 驗證：✅ 單元測試 1295 個、lint、build、e2e（z44、theme）  🟡 只在 Chromium  🔴 iPhone 真機未看
+  - 使用者的決定/回饋：「C」＝做桌面圖示跟主題變色；並說「其他的包括雲端儲存也要開始執行」
 - 2026-12-01 Z39–Z43 版型格子轉場／底色＋裁切圓點、捏合、粉色線（claude/zen-tesla-v3brj5）
   - 做了什麼：Z40 格子素材移開也墊底色；Z39 合成器舊圖層放最下面、有貼圖就刪、剛結束的 A 一定刪；Z42 手指追蹤清幽靈手指；Z41 圓點移到放大層外、小空心圈、〔圓點〕大小；Z43 粉色線＝最後留下範圍的輪廓、重新圈清筆畫
   - 動了哪些檔：src/engine/{scene,compositor,player,staleLayers,contours}.ts、src/app/editor/{CropEditor,cropTouch}.tsx/ts、src/store/cropStore.ts、src/app/styles.css、sceneCell/staleLayers/contours/cropTouch 測試、e2e/z40-cell-fill、e2e/z42-pinch、docs

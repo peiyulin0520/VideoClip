@@ -59,6 +59,15 @@ export function applyTheme(id: ThemeId) {
   else root.dataset.theme = id;
   const bar = THEMES.find((t) => t.id === id)!.bar;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
+  // 桌面圖示：之後〔加入主畫面〕存下來的是這張（已經在主畫面的舊圖示不會變，這是 iOS 的限制）
+  const link = document.querySelector('link[rel="apple-touch-icon"]');
+  const href = link?.getAttribute('href');
+  if (link && href) link.setAttribute('href', href.replace(/apple-touch-icon(-[a-z]+)?\.png/, iconFile(id)));
+}
+
+/** 這個主題的桌面圖示檔名（暗黑沒有後綴） */
+export function iconFile(id: ThemeId): string {
+  return id === 'dark' ? 'apple-touch-icon.png' : `apple-touch-icon-${id}.png`;
 }
 
 export function setTheme(id: ThemeId) {

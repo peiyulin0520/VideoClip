@@ -16,6 +16,10 @@ import { useApp } from '../../store/appStore';
 import { toast, useUI } from '../../store/uiStore';
 import { percent, usePackInstall } from '../fonts/usePackInstall';
 
+const isApple =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 const MODES: { mode: BackupMode; label: string }[] = [
   { mode: 'files', label: '存在手機檔案（匯出 .zip）' },
   { mode: 'cloud', label: 'Google 雲端（之後開放，先記下選擇）' },
@@ -94,6 +98,11 @@ export function Settings() {
           ))}
         </div>
         <p className="hint">只改操作介面的顏色，影片預覽和匯出的畫面不受影響。存在這台手機。</p>
+        {isApple && (
+          <p className="hint" data-testid="icon-hint">
+            想讓主畫面的圖示也變成這個主題的顏色：先選好主題，再把舊的圖示刪掉，重新〔分享〕→〔加入主畫面〕。
+          </p>
+        )}
       </section>
 
       <section aria-label="字體">

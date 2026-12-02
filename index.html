@@ -21,6 +21,11 @@
         if (bars[t]) {
           document.documentElement.setAttribute('data-theme', t);
           document.querySelector('meta[name="theme-color"]').setAttribute('content', bars[t]);
+          var ic = document.querySelector('link[rel="apple-touch-icon"]');
+          ic.setAttribute(
+            'href',
+            ic.getAttribute('href').replace('apple-touch-icon.png', 'apple-touch-icon-' + t + '.png'),
+          );
         }
       } catch (e) {}
     </script>
