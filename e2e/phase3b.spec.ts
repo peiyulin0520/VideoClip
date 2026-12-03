@@ -27,7 +27,7 @@ test('首次使用精靈：第一次嗎 → 備份位置 → 下載字體；完�
   await expect(welcome).toContainText('分開');
   await page.screenshot({ path: `${SHOT}/wizard-restore-help.png` });
   await expect(welcome.getByRole('button', { name: /從 Google 雲端還原/ })).toBeDisabled();
-  await expect(welcome.getByRole('button', { name: /匯入備份/ })).toBeDisabled();
+  await expect(welcome.getByRole('button', { name: /匯入備份/ })).toBeEnabled(); // Z45：本機備份還原已開放
   await welcome.getByRole('button', { name: /先略過，繼續設定/ }).tap();
 
   // 備份位置：預設「存在手機檔案」；選 Google 雲端會多一個資料夾網址欄，貼網址會被解析

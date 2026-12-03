@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 import { CATALOG, formatMB, packBytes, packFonts, PACKS, PERSONAL_FONTS } from '../../fonts/catalog';
 import { importUserFont, removeFont, removeUserFont, useFonts } from '../../fonts/fontStore';
 import { parseDriveFolderId, type BackupMode } from '../../storage/appState';
+import { runBackup, runRestore } from '../../storage/backupActions';
 import { storageEstimate } from '../../storage/media';
 import { useApp } from '../../store/appStore';
 import { toast, useUI } from '../../store/uiStore';
@@ -33,6 +34,8 @@ export function Settings() {
   const update = useApp((s) => s.update);
   const install = usePackInstall();
   const fileRef = useRef<HTMLInputElement>(null);
+  const zipRef = useRef<HTMLInputElement>(null);
+  const [withMedia, setWithMedia] = useState(true);
   const [usage, setUsage] = useState<{ usage: number; quota: number } | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [driveUrl, setDriveUrl] = useState(backup.driveFolderUrl ?? '');
@@ -276,7 +279,46 @@ export function Settings() {
             )}
           </label>
         )}
-        <p className="hint">雲端備份與還原會在之後的版本開放；目前專案只存在這台裝置。</p>
+        <p className="hint">Google 雲端備份會在之後的版本開放；現在可以用下面的「手機檔案備份」。</p>
+      </section>
+
+      <section aria-label="備份與還原">
+        <h2>備份與還原（.zip 檔案）</h2>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            data-testid="backup-media"
+            checked={withMedia}
+            onChange={(e) => setWithMedia(e.target.checked)}
+          />
+          <span>包含影片、照片原檔（檔案會比較大；不勾就只備份剪輯內容）</span>
+        </label>
+        <button
+          className="btn big"
+          data-testid="backup-all"
+          onClick={() => void runBackup({ includeMedia: withMedia })}
+        >
+          備份全部專案
+        </button>
+        <button className="btn big" data-testid="restore-zip" onClick={() => zipRef.current?.click()}>
+          從備份檔還原
+        </button>
+        <input
+          ref={zipRef}
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          data-testid="restore-input"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void runRestore(f);
+          }}
+        />
+        <p className="hint">
+          備份檔會交給「檔案」App，請存在 iCloud 或我的
+          iPhone。還原時，本來就有的專案不會被蓋掉，會另存成「（還原）」。
+        </p>
       </section>
 
       <section aria-label="儲存空間">

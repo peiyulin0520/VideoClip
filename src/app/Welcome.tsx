@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatMB, packBytes, packFonts, PACKS } from '../fonts/catalog';
+import { runRestore } from '../storage/backupActions';
 import { requestPersistence } from '../storage/media';
 import { parseDriveFolderId, type BackupMode } from '../storage/appState';
 import { useApp } from '../store/appStore';
@@ -29,6 +30,7 @@ const BACKUP_OPTIONS: { mode: BackupMode; title: string; desc: string }[] = [
 /** 首次使用精靈：第一次嗎？→ 備份位置 → 下載字體。完成後記在這台裝置，之後不再問。 */
 export function Welcome() {
   const update = useApp((s) => s.update);
+  const zipRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>('first');
   const [mode, setMode] = useState<BackupMode>('files');
   const [driveUrl, setDriveUrl] = useState('');
@@ -97,14 +99,26 @@ export function Welcome() {
               </li>
             </ul>
             <p className="hint">
-              後兩種要從備份還原；備份與還原會在之後的版本開放，現在可以先略過、直接開始使用。
+              後兩種要從備份還原：有備份檔（.zip）的話可以在下面匯入；Google 雲端還原會在之後開放。
             </p>
             <button className="btn big" disabled>
               從 Google 雲端還原（之後開放）
             </button>
-            <button className="btn big" disabled>
-              從手機檔案匯入備份 .zip（之後開放）
+            <button className="btn big" data-testid="welcome-restore" onClick={() => zipRef.current?.click()}>
+              從手機檔案匯入備份 .zip
             </button>
+            <input
+              ref={zipRef}
+              type="file"
+              accept=".zip,application/zip"
+              hidden
+              data-testid="welcome-restore-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void runRestore(f).then((n) => n > 0 && setStep('backup'));
+              }}
+            />
             <button className="btn primary big" onClick={() => setStep('backup')}>
               先略過，繼續設定
             </button>

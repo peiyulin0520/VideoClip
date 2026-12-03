@@ -18,6 +18,7 @@ import {
   pickAspect,
 } from '../../model/defaults';
 import type { Aspect, Project } from '../../model/types';
+import { runBackup } from '../../storage/backupActions';
 import { requestPersistence } from '../../storage/media';
 import {
   deleteProject,
@@ -297,6 +298,17 @@ export function Home() {
           }}
         >
           複製
+        </button>
+        <button
+          className="menu-item"
+          data-testid="menu-backup"
+          onClick={() => {
+            const p = menuFor;
+            setMenuFor(null);
+            if (p) void runBackup({ projectIds: [p.id], includeMedia: true });
+          }}
+        >
+          備份這個專案（.zip）
         </button>
         <button
           className="menu-item danger"

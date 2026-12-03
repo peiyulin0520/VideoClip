@@ -104,6 +104,9 @@ IndexedDB `videoclip`（專案 JSON、`meta.appState`、`meta.installedFonts`、
 - 合成器 `compositor.render`：沒準備好的圖層「已經有貼圖」就不要留舊圖層（Z39）；留著的舊圖層一定放最底，不然會蓋住新畫面（轉場結束跳回前一段）。
 - 裁切的手指圓點要放在 `.ce-marks`（放大層外面）；放在 `.ce-zoom` 裡會跟著放大（Z41）。捏合靠 `TouchTracker`，不要自己用 pointer 計數（iPhone 漏 pointerup 會有幽靈手指，Z42）。
 - e2e 裡用 `patchItem` 移動版型格子的素材時要一起設 `cellEdit: true`，不然 `guardCell` 會把它拉回洞裡。
+- 沙盒的 Chromium 遇到**中文檔名／中文路徑**會出怪事：下載的 `suggestedFilename` 變 `download`、`setInputFiles` 靜默沒反應。e2e 要選檔就先複製到英文檔名的暫存路徑（見 `e2e/z45-backup.spec.ts`），不要驗中文檔名。
+- 單元測試裡 jsdom 的 Blob 沒有 `arrayBuffer()`／`stream()`（`src/test/setup.ts` 已補），而且 fake-indexeddb 複製不了 jsdom 的 Blob（會變空物件）：要存進 IndexedDB 的測試用 `node:buffer` 的 Blob，素材原檔用 `vi.mock('./media')` 換成記憶體版（見 `backup.test.ts`）。
+- e2e 的 `webServer` 設了 `reuseExistingServer`：改了程式後要先自己 `npm run build`，否則測到的是舊的 preview。
 
 - **介面主題**（`src/ui/theme.ts`、`styles.css`）：顏色全部是 `:root` 的變數（`--bg --fg --muted --accent --on-accent --panel --line --btn --btn2 --field --border --clip --bar --timeline`），`:root[data-theme='mono'|'fresh'|'warm']` 只覆蓋變數；暗黑是預設（沒有 data-theme）。新的 CSS 不要寫死中性色（#222、#444…），用變數；預覽畫面（`.stage`）永遠黑底。`index.html` 有一小段 inline script 先套用，避免打開時閃暗色；`applyTheme` 也會換 `theme-color` meta。
 - **多格版型**見 `docs/LAYOUTS.md`（外框 PNG＋每格一個普通疊加物件）。**G4 之後**：同一版型的軌道共用 `Track.group`，外框軌 `groupRole:'frame'` 代表整個版型（時間軸上只顯示它、各格 `groupRole:'cell'` 藏起來），縮放／移動／旋轉是整組一起（`engine/groupTransform.ts`，`setTransform` 自動轉換），格子素材放完顯示色塊（`Track.fill`）；動態模板（`VideoItem.template`、`cellAnim`）、轉場（`VideoItem.transitionIn`，`engine/transitions.ts`）都在 `buildScene` 算。詳見 `docs/plans/2026-11-12-feedback-7.md §4`。
