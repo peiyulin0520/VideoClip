@@ -4,13 +4,14 @@ import { QUALITY_LABELS, type PreviewQuality } from '../../engine/previewQuality
 import { useQuality } from '../../store/qualityStore';
 import { Segmented } from '../../ui/Segmented';
 import { getTheme, setTheme, THEMES, type ThemeId } from '../../ui/theme';
+import { CloudPanel } from '../CloudPanel';
 import { GiphyKeySetup } from '../editor/GiphyPanel';
 import { ChevronLeft, Download, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATALOG, formatMB, packBytes, packFonts, PACKS, PERSONAL_FONTS } from '../../fonts/catalog';
 import { importUserFont, removeFont, removeUserFont, useFonts } from '../../fonts/fontStore';
-import { parseDriveFolderId, type BackupMode } from '../../storage/appState';
+import { type BackupMode } from '../../storage/appState';
 import { runBackup, runRestore } from '../../storage/backupActions';
 import { storageEstimate } from '../../storage/media';
 import { useApp } from '../../store/appStore';
@@ -23,7 +24,7 @@ const isApple =
 
 const MODES: { mode: BackupMode; label: string }[] = [
   { mode: 'files', label: '存在手機檔案（匯出 .zip）' },
-  { mode: 'cloud', label: 'Google 雲端（之後開放，先記下選擇）' },
+  { mode: 'cloud', label: 'Google 雲端' },
   { mode: 'none', label: '先不要備份' },
 ];
 
@@ -38,7 +39,6 @@ export function Settings() {
   const [withMedia, setWithMedia] = useState(true);
   const [usage, setUsage] = useState<{ usage: number; quota: number } | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
-  const [driveUrl, setDriveUrl] = useState(backup.driveFolderUrl ?? '');
   const [openLicenses, setOpenLicenses] = useState(false);
   const [perf, setPerf] = useState(isPerfOn);
   const [checking, setChecking] = useState(false);
@@ -63,7 +63,6 @@ export function Settings() {
   }, [installed, userFonts]);
 
   const packs = Object.keys(PACKS).filter((p) => packFonts(p).length > 0);
-  const driveId = parseDriveFolderId(driveUrl);
 
   return (
     <main className="page settings">
@@ -257,29 +256,10 @@ export function Settings() {
             </button>
           ))}
         </div>
-        {backup.mode === 'cloud' && (
-          <label className="field">
-            <span>Google 雲端資料夾網址（選填）</span>
-            <input
-              className="text-input"
-              aria-label="Google 雲端資料夾網址"
-              value={driveUrl}
-              placeholder="https://drive.google.com/drive/folders/…"
-              onChange={(e) => setDriveUrl(e.target.value)}
-              onBlur={() =>
-                void update({
-                  backup: { ...backup, driveFolderUrl: driveUrl.trim(), driveFolderId: driveId ?? undefined },
-                })
-              }
-            />
-            {driveUrl.trim() && (
-              <small className={driveId ? 'ok' : 'warn'}>
-                {driveId ? '已讀到資料夾' : '這不像資料夾網址'}
-              </small>
-            )}
-          </label>
-        )}
-        <p className="hint">Google 雲端備份會在之後的版本開放；現在可以用下面的「手機檔案備份」。</p>
+        {backup.mode === 'cloud' && <CloudPanel />}
+        <p className="hint">
+          「手機檔案」是自己按備份、存到「檔案」App；「Google 雲端」登入後會自動備份。兩種可以同時用。
+        </p>
       </section>
 
       <section aria-label="備份與還原">

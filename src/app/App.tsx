@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { initFonts } from '../fonts/fontStore';
-import { useApp } from '../store/appStore';
+import { setupCloudAuto } from '../storage/cloudBackup';
+import { patchBackup, useApp } from '../store/appStore';
 import { Toasts } from '../ui/Toasts';
 import { UpdateBanner } from '../ui/UpdateBanner';
 import { Editor } from './pages/Editor';
@@ -19,6 +20,19 @@ export function App() {
   useEffect(() => {
     void useApp.getState().init();
     void initFonts();
+    // 雲端自動備份：專案存檔後排程（只在選了 Google 雲端、開啟自動備份時才會做事）
+    return setupCloudAuto({
+      get: () => {
+        const b = useApp.getState().state.backup;
+        return {
+          on: b.mode === 'cloud' && b.cloudAuto !== false,
+          media: b.cloudMedia !== false,
+          rootId: b.driveFolderId,
+        };
+      },
+      onRoot: (id, name) => void patchBackup({ driveFolderId: id, driveFolderName: name }),
+      onDone: (at) => void patchBackup({ lastCloudBackup: at }),
+    });
   }, []);
   return (
     <HashRouter>

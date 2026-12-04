@@ -156,6 +156,7 @@ async function syncFontsUp(project: Project, folders: Folders) {
 /** 備份全部專案；回傳備份了幾個 */
 export async function backupAll(opts: BackupOptions): Promise<number> {
   const all = await listProjects();
+  await ensureFolders(opts); // 沒有專案也先把備份資料夾建好，使用者才看得到
   for (const [i, p] of all.entries()) {
     opts.onProgress?.(`備份「${p.name}」（${i + 1}/${all.length}）`);
     await backupProject(p, opts);

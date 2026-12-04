@@ -38,3 +38,9 @@ export const useApp = create<Store>((set, get) => ({
     await saveAppState(next);
   },
 }));
+
+/** 只改備份設定裡的幾個欄位（用最新的狀態合併，避免蓋掉別處剛改的） */
+export function patchBackup(p: Partial<AppState['backup']>): Promise<void> {
+  const s = useApp.getState();
+  return s.update({ backup: { ...s.state.backup, ...p } });
+}

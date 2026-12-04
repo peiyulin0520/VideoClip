@@ -217,6 +217,9 @@ export function createFakeDrive() {
     calls,
     handle,
     setPublic: (id: string) => publicFolders.add(id),
+    /** 直接放一個檔案進去（測試事先準備雲端內容） */
+    put: (meta: Record<string, unknown>, content: Uint8Array, mime = 'application/json') =>
+      store(meta, content, mime),
     all: () => [...files.values()].filter((f) => f.id !== 'root'),
   };
 }

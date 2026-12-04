@@ -70,6 +70,7 @@ export default defineConfig({
         // 貼圖（約 400 個 SVG、4.7 MB）用到才下載，不放進預快取
         globIgnores: ['**/stickers/**'],
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/privacy\.html$/], // 隱私權說明是獨立頁面，不要被換成 App 首頁
       },
     }),
   ],

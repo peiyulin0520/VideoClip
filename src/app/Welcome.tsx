@@ -1,5 +1,8 @@
 import { useRef, useState } from 'react';
 import { formatMB, packBytes, packFonts, PACKS } from '../fonts/catalog';
+import { getToken } from '../storage/googleAuth';
+import { CloudRestoreSheet } from './CloudRestoreSheet';
+import { useGoogleLogin } from './useGoogleLogin';
 import { runRestore } from '../storage/backupActions';
 import { requestPersistence } from '../storage/media';
 import { parseDriveFolderId, type BackupMode } from '../storage/appState';
@@ -18,7 +21,7 @@ const BACKUP_OPTIONS: { mode: BackupMode; title: string; desc: string }[] = [
   {
     mode: 'cloud',
     title: '☁️ 存到 Google 雲端',
-    desc: '登入 Google 後，自動備份到你選的資料夾。這個功能之後才開放：現在先記下你的選擇，暫時當成「存在手機檔案」。',
+    desc: '登入 Google 後，專案改完會自動備份到你的 Google 雲端（影片、照片也可以一起傳）。登入大約 1 小時會過期，要再按一次登入。',
   },
   {
     mode: 'none',
@@ -31,6 +34,8 @@ const BACKUP_OPTIONS: { mode: BackupMode; title: string; desc: string }[] = [
 export function Welcome() {
   const update = useApp((s) => s.update);
   const zipRef = useRef<HTMLInputElement>(null);
+  const login = useGoogleLogin('#/');
+  const [cloudOpen, setCloudOpen] = useState(false);
   const [step, setStep] = useState<Step>('first');
   const [mode, setMode] = useState<BackupMode>('files');
   const [driveUrl, setDriveUrl] = useState('');
@@ -47,9 +52,7 @@ export function Welcome() {
       onboarded: true,
       backup: {
         mode,
-        ...(mode === 'cloud' && driveUrl.trim()
-          ? { driveFolderUrl: driveUrl.trim(), ...(driveId ? { driveFolderId: driveId } : {}) }
-          : {}),
+        ...(mode === 'cloud' && driveUrl.trim() ? { driveFolderUrl: driveUrl.trim() } : {}),
       },
       fontsBannerDismissed: installedAny,
     });
@@ -99,11 +102,24 @@ export function Welcome() {
               </li>
             </ul>
             <p className="hint">
-              後兩種要從備份還原：有備份檔（.zip）的話可以在下面匯入；Google 雲端還原會在之後開放。
+              後兩種要從備份還原：有備份檔（.zip）可以在下面匯入；之前備份到 Google 雲端的，可以登入後還原。
             </p>
-            <button className="btn big" disabled>
-              從 Google 雲端還原（之後開放）
+            <button
+              className="btn big"
+              data-testid="welcome-cloud-restore"
+              disabled={login.busy}
+              onClick={() => {
+                if (getToken()) setCloudOpen(true);
+                else void login.login().then((ok) => ok && setCloudOpen(true));
+              }}
+            >
+              從 Google 雲端還原
             </button>
+            {login.popupFailed && (
+              <button className="btn big" onClick={login.redirect}>
+                改用整頁登入
+              </button>
+            )}
             <button className="btn big" data-testid="welcome-restore" onClick={() => zipRef.current?.click()}>
               從手機檔案匯入備份 .zip
             </button>
@@ -124,6 +140,12 @@ export function Welcome() {
             </button>
           </>
         )}
+
+        <CloudRestoreSheet
+          open={cloudOpen}
+          onClose={() => setCloudOpen(false)}
+          onRestored={(n) => n > 0 && setStep('backup')}
+        />
 
         {step === 'backup' && (
           <>

@@ -3,12 +3,12 @@
 規則：每完成一個有意義的步驟，就在同一個 commit 裡 **覆寫「交接快照」** 並 **在「日誌」最上面新增一筆**（規則全文見 `AGENTS.md`「紀錄規則」，背景與架構見 `docs/HANDOFF.md`）。
 
 ## 交接快照（最新狀態，每次覆寫）
-- **日期**：2026-12-03
+- **日期**：2026-12-04
 - **分支**：PR #11（feedback-8 H1–H7）已由使用者合併進 `main`、CI run 90 成功並部署（11-13 23:24）；`claude/zen-tesla-v3brj5` 對齊 `main`
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：feedback-19 的 Z39–Z43 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z39–Z43。Z44 桌面圖示跟主題變色、Z45 本機備份／還原 .zip 也做完在分支；Phase 6B Google 雲端備份已規劃（`docs/plans/2026-12-04-drive-backup.md`，使用者已給 Client ID／API key），等 Sonnet 實作
+- **下一步**：feedback-19 的 Z39–Z43 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z39–Z43。Z44 桌面圖示跟主題變色、Z45 本機備份／還原 .zip 也做完在分支；Z46 Google 雲端備份已實作在分支（用假 Google 測過，真機要使用者試登入）
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
@@ -89,6 +89,11 @@
 - 2026-11-11 找到新字體來源 max32002/pop-gothic（大波浪圓體，含注音）→ 已加入手寫可愛包。問「能不能直接下載到我的 files 下載資料夾」→ 答：網頁在 iPhone 不能自動寫進「檔案」App 資料夾；官方字體存在瀏覽器裡，自己的字體用「匯入字體檔」從檔案 App 選
 
 ## 日誌（最新在最上面）
+- 2026-12-04 Z46 Phase 6B Google 雲端備份（claude/zen-tesla-v3brj5）
+  - 做了什麼：照 `docs/plans/2026-12-04-drive-backup.md` 實作。Google 登入（GIS 彈窗＋整頁轉址退路、權杖放 sessionStorage 約 1 小時）、Drive REST 封裝（小檔一次傳、大檔 8MB 分段）、`cloudBackup.ts`（備份專案 json＋素材原檔＋個人字體、大小一樣不重傳、列出雲端專案、還原不覆蓋同 id、30 秒 debounce 自動備份、排隊執行）、`googlePicker.ts`（換備份資料夾）；介面：設定頁雲端區塊（登入／登出、資料夾、公開資料夾警告、自動備份與含原檔開關、立刻備份、從雲端還原）、首頁專案選單〔備份到 Google 雲端〕與「雲端備份暫停」橫幅、首次精靈〔從 Google 雲端還原〕；`public/privacy.html`；`googleConfig.ts` 放使用者給的 Client ID／API key／專案編號（公開值）。`backup.ts` 抽出 `importProject`、`usedFontIds` 給 zip 與雲端共用
+  - 動了哪些檔：src/storage/{googleConfig,googleAuth,drive,cloudBackup,googlePicker,backup,backupActions,appState,projects}.ts（＋測試）、src/test/fakeDrive.ts（測試用假 Drive）、src/store/{cloudStore,appStore}.ts、src/app/{CloudPanel,CloudRestoreSheet,useGoogleLogin,App,Welcome}.ts(x)、src/app/pages/{Settings,Home}.tsx、src/main.tsx、public/privacy.html、vite.config.ts、e2e/{z46-cloud,phase3b}.spec.ts
+  - 驗證：✅ 單元測試（登入權杖、Drive 分段上傳、備份／還原／自動備份、Picker）、lint、tsc、build、e2e 4 個（登入→備份→刪專案→雲端還原→能開、公開資料夾警告、401 要再登入、精靈雲端還原、首頁選單）  🟡 全部用假的 Google 登入腳本與假 Drive  🔴 **真正的 Google 登入、授權、Picker、iPhone 彈窗／整頁轉址都沒測**（沙盒連不到 Google）
+  - 使用者的決定/回饋：「A」＝先建 Google Cloud 憑證、Sonnet 照計畫實作；使用者貼了 Client ID 與 API key
 - 2026-12-03 Z45 Phase 6A 本機備份／還原 .zip（claude/zen-tesla-v3brj5）
   - 做了什麼：新增 `src/storage/backup.ts`（fflate 串流壓縮／解壓，不整個讀進記憶體）：備份＝`manifest.json`＋`projects/<id>/project.json`＋（選填）`projects/<id>/media/<素材id>`＋用到的個人字體 `fonts/<id>`；還原時同 id 專案還在就另存新專案「名稱（還原）」（絕不覆蓋）、素材與字體補回。`deliverBackup`：能分享檔案就開 iPhone 分享選單（儲存到「檔案」），不行就下載。介面：設定頁〔備份與還原〕（備份全部、含原檔勾選、從備份檔還原）、首頁專案選單〔備份這個專案（.zip）〕、首次精靈的〔從手機檔案匯入備份 .zip〕。我的貼圖素材庫這版沒放進 zip
   - 動了哪些檔：src/storage/{backup,backupActions}.ts、backup.test.ts、src/test/setup.ts（補 jsdom 缺的 Blob.arrayBuffer／stream）、src/app/pages/{Settings,Home}.tsx、src/app/Welcome.tsx、e2e/z45-backup.spec.ts、package.json（fflate）

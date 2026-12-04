@@ -18,6 +18,8 @@ import {
   pickAspect,
 } from '../../model/defaults';
 import type { Aspect, Project } from '../../model/types';
+import { backupProject, runCloudJob } from '../../storage/cloudBackup';
+import { useGoogleAuth } from '../useGoogleLogin';
 import { runBackup } from '../../storage/backupActions';
 import { requestPersistence } from '../../storage/media';
 import {
@@ -30,7 +32,7 @@ import {
 } from '../../storage/projects';
 import { coverFromBlob, coverFromDataUrl } from '../../engine/cover';
 import { useFonts } from '../../fonts/fontStore';
-import { useApp } from '../../store/appStore';
+import { patchBackup, useApp } from '../../store/appStore';
 import { toast, useUI } from '../../store/uiStore';
 import { ConfirmSheet, Sheet } from '../../ui/Sheet';
 
@@ -73,6 +75,9 @@ export function Home() {
   const fontCount = useFonts((st) => st.installed.size + st.userFonts.length);
   const fontsReady = useFonts((st) => st.ready);
   const bannerDismissed = useApp((st) => st.state.fontsBannerDismissed);
+  const backupMode = useApp((st) => st.state.backup.mode);
+  const cloudAuto = useApp((st) => st.state.backup.cloudAuto !== false);
+  const { loggedIn } = useGoogleAuth();
   const appLoaded = useApp((st) => st.loaded);
 
   const refresh = useCallback(async () => setProjects(await listProjects()), []);
@@ -154,6 +159,13 @@ export function Home() {
           >
             <X size={18} />
           </button>
+        </div>
+      )}
+
+      {appLoaded && backupMode === 'cloud' && cloudAuto && !loggedIn && (
+        <div className="banner" role="note" data-testid="cloud-banner">
+          <span>雲端備份暫停中：還沒登入 Google（或登入過期了）。</span>
+          <Link to="/settings">去登入</Link>
         </div>
       )}
 
@@ -310,6 +322,38 @@ export function Home() {
         >
           備份這個專案（.zip）
         </button>
+        {backupMode === 'cloud' && (
+          <button
+            className="menu-item"
+            data-testid="menu-cloud-backup"
+            onClick={() => {
+              const p = menuFor;
+              setMenuFor(null);
+              if (!p) return;
+              if (!loggedIn) {
+                toast('請先到「設定」登入 Google');
+                return;
+              }
+              const b = useApp.getState().state.backup;
+              toast('開始備份到 Google 雲端…');
+              void runCloudJob((progress) =>
+                backupProject(p, {
+                  media: b.cloudMedia !== false,
+                  rootId: b.driveFolderId,
+                  onRoot: (id, name) => void patchBackup({ driveFolderId: id, driveFolderName: name }),
+                  onProgress: progress,
+                }),
+              )
+                .then(() => {
+                  toast('已備份到 Google 雲端');
+                  void patchBackup({ lastCloudBackup: Date.now() });
+                })
+                .catch((e: Error) => toast(`雲端備份失敗：${e.message}`));
+            }}
+          >
+            備份到 Google 雲端
+          </button>
+        )}
         <button
           className="menu-item danger"
           onClick={() => {
