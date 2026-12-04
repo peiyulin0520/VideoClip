@@ -8,11 +8,11 @@
 - **最後一個程式 commit**：見 `git log -1`（G6 動態模板三格故事）
 - **測試**：1209 個單元測試、約 369 個 e2e（iPhone 13 尺寸、Chromium）、lint（含 prettier）、build 全過
 - **階段**：feedback-8 的 H1–H7 全部做完（修孤兒格子與跑版、拿掉動態模板、預覽畫質、音訊修剪、軌道多選、轉場 v2、裁切筆刷）；Phase 3A 5（雲朵字）、6（字卡模板）未做；Phase 4–7 未開始。iPhone 真機都還沒測（`docs/PLAN.md §7`）
-- **下一步**：feedback-19 的 Z39–Z43 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z39–Z43。Z44 桌面圖示跟主題變色、Z45 本機備份／還原 .zip 也做完在分支；接著做 Phase 6B Google 雲端備份（要使用者先建 Google Cloud 專案）
+- **下一步**：feedback-19 的 Z39–Z43 都做完在分支（還沒進 PR）；等使用者說要不要開 PR（要先看的話說「只建立 PR，不要合併」）。iPhone 上看 PLAN §7 的 Z39–Z43。Z44 桌面圖示跟主題變色、Z45 本機備份／還原 .zip 也做完在分支；Phase 6B Google 雲端備份已規劃（`docs/plans/2026-12-04-drive-backup.md`，使用者已給 Client ID／API key），等 Sonnet 實作
 - **等使用者的事**
   - 選 feedback-7 的實作順序
   - 缺檔字體：LINE Seed 繁中、致一宋體、佮逸體（見 `docs/FONTS.md §4`）
-  - Phase 6 前：建立 Google Cloud OAuth Client ID 與 API key（屆時帶步驟）
+  - Google Cloud：API key 加網站與 API 限制、OAuth 加重新導向 URI、加測試使用者（見 drive-backup 計畫 §7）
 - **目前沒有進行到一半的修改**（工作目錄乾淨、已 push）
 
 ## 日誌格式（新增一筆時照這個）
