@@ -6,7 +6,19 @@ export type BackupMode = 'files' | 'cloud' | 'none';
 export type AppState = {
   /** 已完成首次使用精靈（或舊資料的裝置直接略過） */
   onboarded: boolean;
-  backup: { mode: BackupMode; driveFolderUrl?: string; driveFolderId?: string };
+  backup: {
+    mode: BackupMode;
+    driveFolderUrl?: string;
+    driveFolderId?: string;
+    /** 雲端資料夾名稱（只用來顯示） */
+    driveFolderName?: string;
+    /** 專案變更後自動備份到雲端（預設開） */
+    cloudAuto?: boolean;
+    /** 雲端備份也上傳影片、照片原檔（預設開） */
+    cloudMedia?: boolean;
+    /** 最後一次雲端備份成功的時間 */
+    lastCloudBackup?: number;
+  };
   /** 使用者已經看過「還沒下載字體」的提示 */
   fontsBannerDismissed?: boolean;
 };

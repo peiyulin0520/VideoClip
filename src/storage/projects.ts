@@ -33,11 +33,18 @@ export async function getProject(id: string): Promise<Project | undefined> {
   return (await getProjectMigrated(id))?.project;
 }
 
+const savedListeners = new Set<(id: string) => void>();
+/** 專案存檔後通知（雲端自動備份用）；回傳取消訂閱 */
+export function onProjectSaved(f: (id: string) => void): () => void {
+  savedListeners.add(f);
+  return () => savedListeners.delete(f);
+}
+
 export function saveProject(p: Project): Promise<void> {
   return queued(async () => {
     const db = await getDB();
     await db.put('projects', p);
-  });
+  }).then(() => savedListeners.forEach((f) => f(p.id)));
 }
 
 export function deleteProject(id: string): Promise<void> {

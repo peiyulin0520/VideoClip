@@ -49,18 +49,50 @@ function pushText(zip: Zip, name: string, text: string) {
   f.push(strToU8(text), true);
 }
 
+/** 專案用到的個人字體 id（專案裡的 fontId 是 u:<id>） */
+export function usedFontIds(projects: Project[]): Set<string> {
+  const used = new Set<string>();
+  for (const p of projects)
+    JSON.stringify(p, (_, v) => {
+      if (typeof v === 'string' && v.startsWith('u:')) used.add(v.slice(2));
+      return v;
+    });
+  return used;
+}
+
+/**
+ * 把一份專案資料放進這台裝置（zip 還原與雲端還原共用）。
+ * 同一個專案 id 已經在（existing）＝另存成新專案「名稱（還原）」，絕不覆蓋；素材用 getAsset 取，沒有就跳過。
+ */
+export async function importProject(
+  raw: Project,
+  getAsset: (assetId: string) => Promise<Blob | null>,
+  existing: Set<string>,
+): Promise<{ id: string; name: string; renamed: boolean; media: number }> {
+  const migrated = migrateProject(raw).project;
+  const renamed = existing.has(migrated.id);
+  const id = renamed ? newId('p_') : migrated.id;
+  const project: Project = renamed
+    ? { ...migrated, id, name: `${migrated.name}（還原）`, updatedAt: Date.now() }
+    : migrated;
+  let media = 0;
+  for (const a of project.assets) {
+    const blob = await getAsset(a.id);
+    if (!blob) continue;
+    await putMedia(id, a.id, new Blob([blob], { type: a.mime }));
+    media++;
+  }
+  await saveProject(project);
+  existing.add(id);
+  return { id, name: project.name, renamed, media };
+}
+
 /** 產生備份檔。回傳 Blob（zip） */
 export async function buildBackup(opts: BackupOptions = {}): Promise<Blob> {
   const all = await listProjects();
   const chosen = opts.projectIds ? all.filter((p) => opts.projectIds!.includes(p.id)) : all;
   const db = await getDB();
-  // 專案用到的個人字體（fontId 是 u:<id>）
-  const usedFonts = new Set<string>();
-  for (const p of chosen)
-    JSON.stringify(p, (_, v) => {
-      if (typeof v === 'string' && v.startsWith('u:')) usedFonts.add(v.slice(2));
-      return v;
-    });
+  const usedFonts = usedFontIds(chosen);
   const userFonts = ((await db.getAll('userFonts')) as UserFontRecord[]).filter((f) => usedFonts.has(f.id));
 
   const manifest: BackupManifest = {
@@ -170,22 +202,13 @@ export async function restoreBackup(
     if (!pj) continue;
     opts.onProgress?.(`還原「${m.name}」（${i + 1}/${manifest.projects.length}）`);
     const raw = JSON.parse(strFromU8(new Uint8Array(await pj.arrayBuffer()))) as Project;
-    const migrated = migrateProject(raw).project;
-    // 同一個 id 已經有了：另存成新專案（素材放新 id 底下），不覆蓋
-    const renamed = existing.has(migrated.id);
-    const id = renamed ? newId('p_') : migrated.id;
-    const project: Project = renamed
-      ? { ...migrated, id, name: `${migrated.name}（還原）`, updatedAt: Date.now() }
-      : migrated;
-    for (const a of project.assets) {
-      const blob = files.get(`projects/${m.id}/media/${a.id}`);
-      if (!blob) continue;
-      await putMedia(id, a.id, new Blob([blob], { type: a.mime }));
-      out.media++;
-    }
-    await saveProject(project);
-    existing.add(id);
-    out.restored.push({ id, name: project.name, renamed });
+    const r = await importProject(
+      raw,
+      async (aid) => files.get(`projects/${m.id}/media/${aid}`) ?? null,
+      existing,
+    );
+    out.media += r.media;
+    out.restored.push({ id: r.id, name: r.name, renamed: r.renamed });
   }
   return out;
 }
